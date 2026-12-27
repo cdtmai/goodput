@@ -3,6 +3,7 @@ import argparse
 import json
 import platform
 import queue
+import random
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -34,9 +35,10 @@ def storage(root):
 
 
 def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
-           policy="serial_queue",batch=4,rate=0.,engine="git",verify_slots=4):
+           policy="serial_queue",batch=4,rate=0.,engine="git",verify_slots=4,
+           conflict_mode="none", conflict_rate=0., backoff_ms=0.):
     n = workers
-    if (mode not in MODES or policy not in POLICIES or kind not in ("independent","hot","linked")
+    if (not 0<=backoff_ms<=1000 or mode not in MODES or policy not in POLICIES or kind not in ("independent","hot","linked")
             or not 1<=n<=100 or not 1<=rounds<=20 or not 0<=delay<=10
             or not 0<=retries<=100 or not 1<=batch<=100 or not 1<=verify_slots<=100
             or not (rate==0 or .1<=rate<=10000)):
@@ -45,7 +47,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
         root = Path(tmp)
         v = backend(engine,root,mode)
         v.init_repo()
-        tasks = fixture(v.main,kind,n*rounds,seed)
+        tasks = fixture(v.main,kind,n*rounds,seed,conflict_mode,conflict_rate)
         rev = v.snapshot()
         state = [(rev,v.tree(v.main),())]
         before = storage(root)
@@ -62,6 +64,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
         verifier = threading.Semaphore(verify_slots)
         ready = threading.Barrier(n,timeout=60)
         checks, events, schedule = [], [], []
+        assemblies = []
         optimistic = policy=="optimistic_rebase"
         start = clock()
 
@@ -116,7 +119,9 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                 e.setdefault("stale_by",len(snap[2])-e["generation"])
             changes = [(slots[e["worker"]],e["change"]) for e in group]
             status = "text_conflict"
-            if v.assemble(snap[0],changes):
+            assembled = v.assemble(snap[0],changes)
+            assemblies.append(dict(ids=[e["task"] for e in group], clean=assembled))
+            if assembled:
                 change = v.commit(v.main,"integrate "+str([e["task"] for e in group]))
                 status = validate(v.main,change,snap,group)
             if status=="stale_main":
@@ -175,6 +180,11 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                                     return
                         if e["status"] not in ("stale_main","text_conflict"):
                             break
+                        if backoff_ms and attempt<=retries:
+                            rng = random.Random(f"{seed}/{idx}/{attempt}")
+                            pause = rng.uniform(0,min(1000,backoff_ms*2**(attempt-1)))/1000
+                            e["backoff_s"] = pause
+                            sleep(pause)
             finally:
                 pending.put(None)
 
@@ -236,7 +246,11 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                     checks_per_landing=len(checks)/total if total else None,
                     verifier_s=sum(c["end_s"]-c["begin_s"] for c in checks),
                     stale_rejections=sum(e["status"]=="stale_main" for e in events),
-                    attempts_per_task=len(events)/len(tasks),checks=checks,events=events)
+                    attempts_per_task=len(events)/len(tasks),assemblies=assemblies,
+                    text_rejects=sum(not a["clean"] for a in assemblies),
+                    text_splits=sum(not a["clean"] and len(a["ids"])>1 for a in assemblies),
+                    semantic_splits=sum(c["status"]=="semantic" and len(c["ids"])>1 for c in checks),
+                    checks=checks,events=events)
 
 
 if __name__=="__main__":
@@ -253,6 +267,9 @@ if __name__=="__main__":
     p.add_argument("--rate",type=float,default=0)
     p.add_argument("--batch",type=int,default=4)
     p.add_argument("--verify-slots",type=int,default=4)
+    p.add_argument("--conflict-mode",choices=["none","textual","semantic"],default="none")
+    p.add_argument("--conflict-rate",type=float,default=0.)
+    p.add_argument("--backoff-ms",type=float,default=0.)
     args = vars(p.parse_args())
     modes, policies = args.pop("modes"),args.pop("policies")
     for mode in modes:

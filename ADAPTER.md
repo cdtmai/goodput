@@ -17,3 +17,5 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 Run two disjoint changes, a linked pair, a deliberately stale publication and a wrong-tree candidate. Compare task IDs and final file contents, not backend-specific hashes. Validate the adapter under all policies it claims to support. Preserve failures. A local-only success cannot stand in for a remote publication measurement.
 
 The optimistic policy reconstructs a scripted edit after a stale rejection. This models the cost of checking a revised candidate. It does not run a specific product's rebase command or reproduce hosted branch protection.
+
+Run `python3 -m unittest -v test_contract` after registration. The tests iterate over registered backends in pooled mode. They check isolation, stale publication, wrong trees, conflict recovery and the shared semantic oracle. The full suite also contains Git-specific and historical evidence checks. Its test count alone cannot qualify a challenger. Use `python3 sweep.py load --engine jj` only after the adapter passes. Run the same delayed independent control with both engines using queue_run.py, --delay .05 and identical settings.

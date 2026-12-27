@@ -1,10 +1,25 @@
 import math
 import random
 
-def fixture(repo, kind, n, seed):
+def fixture(repo, kind, n, seed, conflict_mode="none", conflict_rate=0.):
     rng = random.Random(seed)
     patches = []
-    if kind == "linked":
+    if conflict_mode not in ("none", "textual", "semantic") or not 0 <= conflict_rate <= .5:
+        raise ValueError("invalid conflict controls")
+    if conflict_mode == "none" and conflict_rate:
+        raise ValueError("choose a conflict mode")
+    if conflict_mode != "none":
+        if kind != "independent":
+            raise ValueError("use independent as the controlled baseline")
+        pairs = int(n * conflict_rate)
+        for j in range(pairs):
+            if conflict_mode == "semantic":
+                patches.extend([(f"unit{j}", "ms"), (f"caller{j}", "expects_s")])
+            else:
+                (repo / f"unused{j}").write_text("base\n")
+                patches.extend([(f"registry{j}", f"left{j}"), (f"registry{j}", f"right{j}")])
+        patches.extend((f"registry{k}", f"entry{k}") for k in range(2*pairs,n))
+    elif kind == "linked":
         if n % 2:
             raise ValueError("linked requires an even worker count")
         for j in range(n // 2):

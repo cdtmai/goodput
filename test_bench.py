@@ -114,3 +114,18 @@ class ArchiveChecks(unittest.TestCase):
                 self.assertEqual(len({e["task"] for e in landed}),len(landed))
                 self.assertEqual({e["task"] for e in r["events"]},set(range(24)))
                 self.assertTrue(all(e["main"] and e["tree"] for e in landed))
+
+class SweepTests(unittest.TestCase):
+    def test_archive(self):
+        from audit import audit
+        from pathlib import Path
+        for suite in ("load","conflicts"):
+            records = audit(Path(__file__).parent/"results"/f"{suite}-1812.jsonl",suite)
+            self.assertEqual(len(records),12)
+
+    def test_controls(self):
+        from queue_run import replay
+        for opts in (dict(conflict_rate=.1),dict(conflict_mode="semantic",conflict_rate=.51),
+                     dict(kind="hot",conflict_mode="textual"),dict(backoff_ms=-1)):
+            with self.assertRaises(ValueError):
+                replay("pooled",2,1,0,**opts)

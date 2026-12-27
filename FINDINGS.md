@@ -1,10 +1,16 @@
-# Batch bced · What we can reproduce
+# Goodput findings
 
 27 December 2026 · Linux x86_64 · Git 2.56.1 · Python 3.12.16 · local temporary storage
 
 **Concurrent worktree creation alone reproduced the error.** No agent, application edit, merge queue or remote server was needed. This is a local provisioning result. It gives no upper limit on the number of active coding agents.
 
-## Workspace creation
+## Integration after setup
+
+In [7430](POLICIES.md), adding 50 ms per check yielded 13.52 verified independent edits/s with serial integration and 26.73/s with batching. Optimistic retries had a median of 16 landings out of 24 and 5.31 checks per landing. These are separate medians over three short trials.
+
+Hot edits appended at a shared file boundary. Git could reject the candidate before verification. The [1812 follow-up](SWEEPS.md) records those rejections separately from clean merges that fail a unit check. It also raises offered load to 250/s.
+
+## Workspace creation · bced
 
 Each trial used 50 requested workers in a new repository. The sample unit is the entire trial. A single failed creation counts once even when many commands report it. The two admission policies ran in seeded order within each pair. Different fixture series ran at different times.
 

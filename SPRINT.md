@@ -31,3 +31,17 @@ Five minutes per task. Review pooled runs and the Jujutsu equivalence check. If 
 Keep one intervention per comparison. For metadata failures, vary workspace admission. For queueing, test whether the measured policy differences survive a larger workload or real tests. For handoffs, use eight workers and 16 paired tasks, alternating shared versus split ownership across five matched orders. Keep live agents separate and optional.
 
 On 10 January at 17:00 GMT, bring one figure, the command that produced it, negative results and the smallest useful next experiment. Publish the best existing configuration if it meets the need. Otherwise identify the specific missing capability. A new VCS needs evidence that the underlying representation or protocol prevents a simpler solution.
+
+## Evidence to bring to each review
+
+| Track | Files | 30 December | 1–3 January |
+| --- | --- | --- | --- |
+| A · Workloads | workload.py and SOURCES.md | Collect two to four anonymised reports. Record overlap, CI duration, build footprint and an operator limit. | Replay two cases. Show the symptom, a passing control and what the synthetic data misses. |
+| B · Git | setup_probe.py, queue_run.py and sweep.py | Reduce the commondir case to a CLI example. Trace it on a suitable host, or report what remains unknown. | Repeat [the sweeps](SWEEPS.md) with more seeds, vary backoff alone and compare FIFO splitting with deferring conflicting candidates before verification. |
+| C · Jujutsu | New adapter module, vcs.py registration and adapter tests | Record Git-backed storage and export path. Run the [contract](ADAPTER.md). | If equivalent, compare against pooled Git with identical policy, load and fixture at zero and 50 ms added delay. Include export time and failures. |
+
+### Decision on 10 January
+
+First check whether a fixed setup meets the incident's limits. Test pooled workspaces, bounded admission and conflict-aware batching one change at a time. For independent build targets, also test separate queues with a combined final check. Consider a controller only if different settings win on different phases of the same trace and switching beats the best fixed setup after switching costs.
+
+Before building, check Mergify, Trunk Merge, Graphite and Aviator against the unmet need. Record current documentation, plan restrictions and whether we could reproduce the behaviour. A feature claim alone earns no performance credit. If a configuration already solves the case, publish the recipe.

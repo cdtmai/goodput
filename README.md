@@ -4,6 +4,10 @@ CDTM Applied AI Lab · Concurrent version control and software delivery
 
 **Where does version control break as writers multiply? How much working software survives integration?** We run the same edits through different setups to answer both questions. We have no commitment to replace Git.
 
+## When does batching help?
+
+With 12 incompatible pairs among 40 tasks, batches of up to eight fell behind serial integration. Batches of up to four still narrowly led. All three landed the same 28 compatible edits. [Read the load and conflict results](SWEEPS.md) before choosing a default.
+
 ## Integration policy experiment
 
 [Read the comparison](POLICIES.md) of serial verification, optimistic retries and batched publication on the same Git backend. The [adapter contract](ADAPTER.md) is the starting point for contributors adding Jujutsu. [Methods and commands](PROTOCOL.md) explain the arrival model, verification costs and counting rules.

@@ -31,7 +31,7 @@ The first request arrives immediately. With only 23 intervals between 24 request
 - Optimistic workers can verify a change that becomes stale before publication. When retries run out, the task earns nothing. Its shorter drain time in the delayed case comes with fewer completions. No accepted work went missing in this comparison.
 - These are short, scripted trials. Separate medians need not describe the same run. The experiment does not establish runaway backlog, a universal optimum or a throughput decline as concurrency grows.
 
-**Next test.** Fix the winning configuration and vary arrival rate, then repeat with a real test suite. Keep the same hidden requirements. Report whether batching preserves the required release semantics. If the difference vanishes, publish the configuration and avoid building an unnecessary tool.
+[The follow-up](SWEEPS.md) varies arrival rate and separates textual from semantic failures. Next, repeat with a real test suite. Keep the same hidden requirements. Report whether batching preserves the required release semantics. If the difference vanishes, publish the configuration and avoid building an unnecessary tool.
 
 [Delayed traces](results/policies-7430.jsonl) · [Zero-delay traces](results/zero-7430.jsonl) · [Reproduction commands](PROTOCOL.md)
 

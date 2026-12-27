@@ -89,3 +89,35 @@ python3 compare.py --summary zero.jsonl
 ```
 
 Run files separately. The historical report.py script accepts only bench.py rows. Do not mix versions. The new experiment uses a fixed-rate stream, three seeds and a rotating order. Repeat on other machines with longer windows and additional service costs before generalising.
+
+## Batch 1812 · Two follow-up experiments
+
+Run each suite on its own. The archived trials used seed 1. Change the seed for a new task order. The audit checks the design, event counts, accepted trees and verification records. It cannot independently reconstruct the discarded repositories.
+
+```sh
+python3 audit.py load results/load-1812.jsonl
+python3 audit.py conflicts results/conflicts-1812.jsonl
+python3 sweep.py load --seed 2 > load-new.jsonl
+python3 sweep.py conflicts --seed 2 > conflicts-new.jsonl
+python3 audit.py load load-new.jsonl
+python3 audit.py conflicts conflicts-new.jsonl
+```
+
+Both suites use ten reusable worktrees, four available verifier slots and six retries. Each cell runs once in fixed order. Repeat with counterbalanced order on another host before drawing comparative conclusions.
+
+**Load.** Offer 200 independent tasks at 30, 60, 120 and 250/s with zero added delay. All checks still read files, and verification grows with the number of credited tasks. Optimistic retries draw a seeded uniform wait from zero to min(1,000 ms, 5 ms × 2^(failed attempt − 1)). To isolate backoff, repeat the same cell with 0 and 5 ms. Comparing directly with 7430 changes several factors at once.
+
+```sh
+python3 queue_run.py --workers 10 --rounds 20 --rate 120 --delay 0 --retries 6 --policies optimistic_rebase --backoff-ms 5
+```
+
+**Conflicts.** Offer 40 tasks at 120/s with 50 ms added per check. Use serial and FIFO batches capped at four or eight. There is no wait to fill a batch. With the independent fixture, --conflict-rate f plants floor(f × tasks) disjoint pairs. At 15% this means six pairs involving twelve edits. At 30% it means twelve pairs involving 24 edits. Remaining edits are independent. File count stays fixed. The rate describes planted pairs per task. It does not prescribe the fraction of failing checks.
+
+- With --conflict-mode textual, two proposals append at the same end of file. They can collide if based on the same state. Refreshing and reapplying can preserve both. The Git adapter tries cherry-pick --no-commit in order. An unmerged index aborts assembly before a check. The runner recursively splits failed groups and can retry a failed singleton. It does not skip individual candidates to pack a maximal compatible batch.
+- With --conflict-mode semantic, the unit and its reader are in different files. Assembly succeeds. Verification pays the delay and rejects the incompatible combination. One edit per pair must ultimately be withheld. If the first edit already landed, the second can invalidate a group even when its partner is absent from that group. A failed singleton is terminal.
+
+```sh
+python3 queue_run.py --workers 10 --rounds 4 --rate 120 --delay .05 --retries 6 --policies batched_queue --batch 8 --conflict-mode semantic --conflict-rate .30
+```
+
+The assemblies array includes recursive attempts. text_rejects counts all failed assemblies, text_splits counts the multi-edit subset and semantic_splits counts failed multi-edit checks. One pair can trigger multiple splits. checks includes singletons. The final audit is timed separately from candidate checks within the active window. Compare policies within each workload because their attainable counts differ.
