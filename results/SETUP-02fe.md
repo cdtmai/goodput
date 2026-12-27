@@ -17,7 +17,7 @@ All 56 messages were in the create stage and read `failed to read .git/worktrees
 python3 setup_probe.py --workers 50 --matched --repeats 30
 ```
 
-A preceding 10-worker, one-repeat control had no errors in either mode.
+A preceding [10-worker, one-repeat control](setup-small-02fe.jsonl) (`--workers 10 --matched --repeats 1`) had no errors in either mode.
 
 **Host.** macOS 27.2.1, Apple M4 Pro, 12 cores, 64 GiB, APFS, 149 GiB free, Git 2.55.0, Python 3.14.3. The machine was shared, with a load average of about 5 to 7 from other work. Cache state was not controlled.
 

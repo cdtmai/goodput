@@ -1,0 +1,2 @@
+{"repeat": 0, "edits": false, "files": 10, "workers": 10, "mode": "serial", "errors": [], "elapsed_s": 0.39242708403617144, "backend": "git", "version": "git version 2.55.0"}
+{"repeat": 0, "edits": false, "files": 10, "workers": 10, "mode": "burst", "errors": [], "elapsed_s": 0.11720116704236716, "backend": "git", "version": "git version 2.55.0"}
