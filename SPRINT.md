@@ -23,7 +23,7 @@
 | Overlap | Even, hot files | `--kind independent`, `--kind hot` |
 | Repository size | About 100 MB, 10 GB or more | Tiny generated repositories only |
 
-Empty cells are untested, not passed. Version-control mechanics and verification or review policy are compared separately, under the same correctness rules and cost accounting.
+Empty cells are untested, not passed. The aim is to compare version-control mechanics and verification or review policy separately, under the same correctness rules and cost accounting. The current runner does not isolate them yet.
 
 ## What is already done
 

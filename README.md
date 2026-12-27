@@ -57,7 +57,7 @@ Links, trade-offs, coordination layers and existing benchmarks are in [LANDSCAPE
 
 RAM is not measured yet, and p50 is recorded for queue waits only. Untested cells are unknown, not passed.
 
-**Two things are measured separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). Compare them under the same correctness rules and count the cost. A system that skips checks is not faster.
+**We intend to compare two things separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). The current runner does not isolate them yet: its policies are complete Git implementations, and no other backend is registered. Any comparison must use the same correctness rules and count the cost. A system that skips checks is not faster.
 
 ## Join a team
 

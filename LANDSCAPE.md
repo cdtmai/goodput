@@ -41,7 +41,7 @@ These sit beside or above version control. Keep their effect separate from the b
 | --- | --- | --- | --- |
 | [ForgeMark](https://github.com/entireio/forgemark) | Push and clone throughput and latency against a Git server | Whether combined changes still work | Open source (MIT) |
 | [VC Bench](https://vcbench.dev/) ([code](https://github.com/gitbutlerapp/version-control-bench)) | Coding agents using Git, Jujutsu and GitButler on version-control tasks. Run by GitButler, one of the tools compared. | Concurrent agents | Open source (MIT) |
-| [NP-Bench](https://arxiv.org/abs/2610.07261) ([code](https://github.com/sumanyumuku98/Nerveplane)) | Coordination strategies, including planning disjoint scopes, on simulated scenarios. A single-author preprint. | Version-control backends | Source-available (FSL-1.1-MIT) |
+| [NP-Bench](https://arxiv.org/abs/2610.07261) ([code](https://github.com/sumanyumuku98/Nerveplane)) | Coordination strategies, including planning disjoint scopes, in deterministic simulation and in experiments with live agents. A single-author preprint. | Version-control backends | Source-available (FSL-1.1-MIT) |
 | [STALE](https://arxiv.org/abs/2609.25396) ([code](https://github.com/illinoisdata/STALE-bench)) | Patches that pass alone and fail together. The authors report 1 interference in 834 runs on mined pull-request pairs and 105 in 108 on constructed tasks, which do not estimate real-world frequency. | Throughput | Research artifact; no code licence found |
 
 ## What is missing
