@@ -3,3 +3,7 @@ __pycache__/
 .env
 private/
 .DS_Store
+
+*.jsonl
+curves.png
+pilot.png

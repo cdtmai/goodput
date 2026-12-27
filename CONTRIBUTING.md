@@ -4,7 +4,7 @@ The Sunday call is open. There is no attendance requirement, and membership in a
 
 ## Before Sunday
 
-The facilitator posts the agenda and links in the [meeting archive](meetings/README.md) by Saturday at 17:00 GMT. Each pair posts one link to evidence, one sentence about what changed and the decision or help it needs. Written updates without a decision stay asynchronous.
+The facilitator posts the agenda and links in the [meeting archive](meetings/README.md) by Saturday at 17:00 GMT. Each task owner posts one link to evidence, one sentence about what changed and the decision or help it needs. Written updates without a decision stay asynchronous.
 
 Read the last recap and the agenda before joining the discussion. If you are catching up, listen in and ask for context in WhatsApp or open a question here. A newcomer who spots a flaw in today's experiment should raise it.
 
@@ -13,7 +13,7 @@ Read the last recap and the agenda before joining the discussion. If you are cat
 | GMT | Purpose |
 | --- | --- |
 | 17:00–17:03 | Chair names the decision and the person taking notes. |
-| 17:03–17:18 | Three pairs have five minutes each. Show a result or failure and state the blocker. |
+| 17:03–17:18 | Three task owners have five minutes each. Show a result or failure and state the blocker. |
 | 17:18–17:26 | Discuss the decision. Give the floor to people who have not spoken. |
 | 17:26–17:30 | Read back decisions, unresolved questions, owners and dates. End on time. |
 
@@ -23,9 +23,9 @@ The chair can say, “Does this change today’s decision? If so, let’s hear i
 
 ## During the week
 
-Claim a [task ID](SPRINT.md) in an issue or in WhatsApp. State your deliverable and available time. The pair records assignments in the sprint file with consent. If your capacity changes, post what is finished and the next reproducible step. Contributions outside the sprint are welcome as separate issues.
+Claim a [task ID](SPRINT.md) in an issue or in WhatsApp. State your deliverable and available time. The team records assignments in the sprint file with consent. If your capacity changes, post what is finished and the next reproducible step. Contributions outside the sprint are welcome as separate issues.
 
-For a change, branch from main and open a pull request with a task ID, reproduction command and expected output. A teammate reviews the change. For scoring changes, show the old and new result and record the reason before collecting comparison data.
+For a change, branch from main and open a pull request with a task ID, reproduction command and expected output. A teammate reviews the change. For measurement changes, show the old and new result and record the reason before collecting comparison data.
 
 ## Publish the work
 

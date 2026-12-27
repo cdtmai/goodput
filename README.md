@@ -1,39 +1,27 @@
 # Goodput
 
-**How much more working software reaches main when we double the number of coding agents?**
+CDTM Applied AI Lab · Concurrent version control and software delivery
 
-CDTM Applied AI Lab · 28 December 2026 to 10 January 2027 · First sprint
+**Where does version control break as writers multiply? How much working software survives integration?** We run the same edits through different setups to answer both questions. We have no commitment to replace Git.
 
-One worker changes a timeout API from seconds to milliseconds. Another adds a caller that expects seconds. Git merges both files cleanly. A five-second wait becomes 83 minutes and 20 seconds. A benchmark that counts only successful merges would reward both changes.
+## Run a first comparison
 
-Goodput counts distinct requirements that still pass on the integrated revision per elapsed hour. Our first experiment uses scripts to isolate infrastructure effects. It cannot establish how productive real coding agents are.
-
-## Start here
-
-1. Read the [latest notes](meetings/2026-12-27.md) and [next agenda](meetings/2027-01-03.md).
-2. Pick a [two-week task](SPRINT.md). First-time contributors can also review a test or reproduce a result.
-3. Read the [meeting guide](CONTRIBUTING.md). Our Sunday call runs from 17:00 to 17:30 GMT, year-round. Anyone can listen.
-
-## Two questions, one experiment
-
-| Question | Comparison | Evidence we need |
-| --- | --- | --- |
-| Where does each version-control system first struggle? | Tuned Git and one runnable alternative under matching conditions | The last load that works, the first that fails and a replay of the failure |
-| Does a different way of organising work help? | Clones, worktrees, a concurrency cap and task assignment on Git | Verified tasks per hour, regressions and resources per task |
-
-We keep the tests and integration policy fixed when comparing systems. Then we vary policy on one system. Otherwise we risk crediting a version-control tool for the effect of a different review process.
-
-We could end up recommending a configuration, combining existing tools, building an integration layer or investigating a new version-control primitive. A well-supported decision to build nothing is a useful result.
-
-## Run the scoring example
-
-Python 3.10+ with no external dependencies. All example numbers are fictional.
+Use Python 3.10+, Git and a Linux or macOS development machine. The runner creates local temporary repositories. No model, credentials or network required.
 
 ```sh
-python3 score.py examples/illustration.json
 python3 -m unittest -v
+python3 bench.py --workers 2 10 > smoke.jsonl
+python3 report.py smoke.jsonl
+# Optional, with matplotlib installed
+python3 report.py smoke.jsonl --plot curves.png
 ```
 
-[Protocol](PROTOCOL.md) · [Scoring rules](SCORING.md) · [Meeting archive](meetings/README.md) · [Evidence and reading](SOURCES.md)
+Each JSON line is one burst. Start with independent edits. Then compare hot files and linked changes. Read the failure records even when the successful runs look fast.
 
-This repository contains the sprint plan, a working score calculator and its tests. The workload runner and measured results are sprint deliverables.
+**What runs today:** full local clones and linked worktrees, seeded edits, serial pre-merge verification, timings, disk estimates, matched comparisons and optional plots. See the [smoke check](SMOKE.md). These tiny synthetic fixtures expose mechanisms. They cannot establish production capacity, sustained arrival rates or live-agent productivity.
+
+**What comes next:** a real workload description, a second version-control adapter and controlled comparisons of assignment and verification policies. [Protocol](PROTOCOL.md) · [Two-week tasks](SPRINT.md) · [Prior work](SOURCES.md)
+
+## Join us
+
+Sunday 17:00–17:30 GMT. Everyone can listen. Read the [latest recap](meetings/2026-12-27.md) and [sprint](SPRINT.md) before joining the discussion. Claim a task or ask a question in an issue. [Meeting guide](CONTRIBUTING.md) · [Archive](meetings/README.md)

@@ -1,35 +1,43 @@
-# Goodput pilot protocol
+# Goodput protocol · Pilot
 
-**Question A.** At what tested load does each system first fail to preserve changes or keep up?
+## Two separate outputs
 
-**Question B.** Given the same resources, does changing the system or changing how tasks are assigned yield more verified tasks per hour?
+1. **Failure envelope.** For each workload and setup show the highest tested passing concurrency, first observed failure, repetitions affected, stage and error. Report non-monotonic failures explicitly. Mark untested loads unknown. A single error warrants investigation. It does not establish a general limit.
+2. **Verified delivery.** Count distinct requirements still present and passing at final verification per elapsed second. Also show the raw commit count, rejected edits, time to decision and disk footprint. An attempted commit is not a verified task.
 
-These tests describe particular workloads. They do not establish that any VCS fails everywhere.
+## What the included runner measures
 
-## Freeze the comparison
+One burst creates N simultaneous worker threads with one seeded edit each, starting from a common base. A barrier releases the workers. This controls requested concurrency, not how many Git processes the OS schedules at once.
 
-Before timing, commit the machine description, CPU and RAM limits, disk budget, timeout, task order seeds, dependency versions, warm-up and cache policy, expected outputs, retry limit and scoring profile. Choose limits using an unscored calibration run and an [anonymised incident](.github/ISSUE_TEMPLATE/scenario.md). If no incident is available, mark targets synthetic. Use local fixtures or infrastructure the lab controls.
+- **Independent** gives each task its own registry file. A lock error here needs no logical dependency to explain it. Classify host exhaustion separately.
+- **Hot** samples registries with weights proportional to rank to the power −1.2. Appends to the same line boundary may conflict even when both entries would be valid. A text conflict alone does not prove a false positive. Verify a combined repair before making that claim.
+- **Linked** pairs a change from seconds to milliseconds with a new reader expecting seconds. Both pass alone. A combined candidate would interpret five seconds as 5,000. This synthetic unit check is a deliberate trap, not a measured production failure rate. Rejecting one edit is expected.
 
-The adapter receives a task ID, base revision, patch, dependencies and seed. It must create an isolated workspace, apply the edit, record the change, sync, propose integration, report the resulting revision and reclaim the workspace. A conflict stored as a revision is still unresolved work. Count a landing only when the authoritative tree contains the accepted change. Log missing features as unsupported.
+The full clone uses Git's local upload protocol without object sharing. Worktrees share the object store. After all proposals finish, one integrator processes them in fixed task order, fetching clone commits when needed. It cherry-picks into a disposable working tree, checks all expected entries and the unit invariant, then commits or resets. This serial queue is a reproducible control, not a speculative queue, concurrent remote push test or production CI. It contains no retries or automated repair.
 
-Run the same first-in, first-out queue and tests on all adapters. Preserve native operation timings separately. If one tool normally uses a different merge policy, report that as another experiment. Never compare post-merge review against pre-merge verification under the same label.
+The clock includes provisioning, editing, commit, waiting, integration and final verification. It excludes fixture generation, disk sampling and teardown. Decision latency runs from submission until acceptance or rejection, including the wait for other workers. Successful land latency can be computed from accepted events only. Report sample counts and p50. The nearest-rank p99 is usually the maximum here, not a stable tail estimate. Disk is the end-of-burst increase in allocated blocks, deduplicated by inode. It excludes deleted files, may overcount shared extents and is neither peak disk nor a measure of dependencies, RAM or IOPS.
 
-## Three batches
+## Safety, capacity and interpretation
 
-1. **Git baseline, 270 trials.** Three workloads × three setups × six worker counts × five paired seeds. On one small Python repository, run 32 distinct tasks per workload, either independent modules, nearby functions in shared files, or 16 linked producer/caller pairs. Compare full clones without hard links, worktrees, and worktrees capped at four active tasks including queue time. Offer 1, 2, 4, 8, 16 and 32 workers. Report actual concurrency. Shuffle execution order within each seed and reset between trials.
-2. **Assignment, 10 trials.** Eight uncapped Git worktrees, 16 linked pairs and five matched orders. Assign both edits to one worker or rotate each caller to the next worker. Keep four tasks per worker. Start each task from current main after the worker's prior task lands or terminates. Match total work and scripted responses to each version. Record retries and broken merges.
-3. **Cross-system pilot, 30 additional trials.** Run Jujutsu on the same three workloads, at 8 and 16 workers for five matching seeds. Reuse the 30 uncapped Git worktree references only on the same host and configuration. Otherwise repeat the references. Record the backend in use. A Git-backed client comparison cannot establish that an independent storage engine is faster.
+Lost acknowledged writes, corruption, failed final checks or skipped required tests disqualify a run. Explicitly blocked text or semantic conflicts are safe rejections, not corruptions. Show all failures. Report command errors separately, including host limits. Do not rank incomplete cells. Inspect stderr and redact machine-specific information before publishing.
 
-Total planned core and extension runs are 310 before calibration, replication or additional reference runs. The first two batches retain the original 280. If capacity is tight, narrow both sides to the same cells and publish coverage.
+Freeze the hardware, budgets, policy, versions, task orders and deadlines before measuring. Relate thresholds to the incident. For example, if an operator needs a decision within 60 seconds, report how many exceed it. A 10 ms difference that changes neither the deadline nor delivered work is weak evidence for a product. No universal latency, disk or retry cutoff applies.
 
-## What counts
+```sh
+for seed in 1 2 3; do
+  python3 bench.py --workers 10 50 100 --seed "$seed"
+done > pilot.jsonl
+python3 report.py pilot.jsonl --plot pilot.png
+```
 
-The timer starts before workspace creation and ends after final verification or at the fixed deadline. Include waiting, retries and required cleanup in the measured sequence before final verification. Each unique task earns one point if present and passing its hidden test at the final head. Check preserved behaviour after each integration. A duplicate, reversal, incomplete task or failed requirement earns no credit. An explicitly rejected attempt differs from an acknowledged write that disappears. Apply [eligibility rules](SCORING.md) before comparing speed.
+This optional sweep is 54 bursts. Alternate the order of the two setups by seed. Compare only matching seeds, hosts, versions and policies. Retain all raw observations. A cell with any invalid run cannot win. The report shows median run summaries. At the same workload and N, one choice dominates another if it delivers at least as much verified work with no greater p99 decision latency or disk use and improves at least one. Both may remain on the frontier. This describes measured trade-offs, not statistical significance.
 
-Event fields are run ID, task ID, worker ID, attempt, monotonic start and finish, operation, status, base and resulting revision, verification outcome, resource measurements and error class. Use one host clock for elapsed time. Record source, dependency and build bytes separately. Report p50 and p99 for commit, sync and land with sample counts. Publish individual observations when samples are too small to interpret a tail percentile.
+**When priorities differ:** first remove choices that fail correctness or real operating limits. Then compare the remaining choices against a declared user need, such as minimum disk for a required delivery rate. If stakeholders want weighted preferences, publish them separately as a sensitivity analysis. Never use them to hide a failure or declare a universal winner.
 
-## Beyond the pilot
+## Follow-up design, outside the smoke runner
 
-A fixed 32-task batch cannot exercise 100 or 1,000 active writers. For sustained tests use fresh task IDs continuously, initial loads of 10, 100 and then 1,000 workers, both uniform and hot-file access, on roughly 100 MB and 10 GB repositories. Increase only after recording the achieved concurrency and separating worker-host exhaustion from backend failure. Start with one warm-up minute and five measured minutes at a fixed arrival rate, then drain for two minutes. Repeat five times.
-
-Report the first load with a correctness failure immediately. For capacity, flag the first load at which the queue grows in each of the final three minutes and fails to drain within budget in at least three of five runs. Report the prior passing load and the failing load, plus the dominant operation. A plateau without backlog is saturation evidence only. If all loads pass, report “no failure observed through N”. Keep scripted, trace-replay and live-agent results separate.
+- A challenger must reproduce the fixture, isolated snapshot, operation log and final-state tests. Record backend, unresolved changes and integration semantics. A stored conflict is unfinished work. Compare tool and policy separately.
+- Track task identity, base, attempt, monotonic stage times, outcome, resource limits, actual concurrency and final revision. Instrument memory, build outputs, retry count and physical disk peaks separately before drawing resource conclusions.
+- For sustained load, create new tasks continuously. Hold offered arrivals fixed across systems. Sample queue length each minute. Start with one warm-up minute, five measured minutes and two minutes to drain. Flag persistent overload if the queue grows in the final three minutes and misses the drain deadline in at least three of five repeats. Compare adjacent levels around the transition. A flattening burst curve alone does not identify sustainable capacity.
+- Scale to 500 or 1,000 only after checking capacity on controlled infrastructure. Compare small and large fixtures separately. A ten-gigabyte full copy per worker may exceed the machine before the VCS reaches a limit. Never load-test third-party services without authorisation.
+- Replay captured task sequences only after sanitisation. Keep live coding runs in a separate series with fixed model, harness, tool limits and spend. Confirm important results on another host and repository before choosing a product.
