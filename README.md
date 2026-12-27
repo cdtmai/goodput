@@ -11,7 +11,7 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project. [Start here](START.m
 
 ## Quickstart
 
-Python 3.10 or newer and Git, on Linux or macOS. Nothing to install.
+Python 3.10 or newer and **Git 2.40 or newer**, on Linux or macOS. Nothing else to install. The test suite includes packing tests that use `git merge-tree --merge-base`, which older Git rejects. With an older Git you can still run the `queue_run.py` example below, which uses the serial queue.
 
 ```sh
 git clone https://github.com/cdtmai/goodput.git && cd goodput
@@ -76,6 +76,6 @@ Local Git only, from the [pilot reports](docs/pilot/FINDINGS.md) and [raw record
 
 - Creating 50 worktrees at once failed in 6 of 30 trials on Linux; one at a time failed in none.
 - On a synthetic unit mismatch, [checking related edits early](docs/pilot/PACKING.md) cut median full checks from 45 to 8.
-- [With four verification slots](docs/pilot/REVIEW.md) at 250 requests per second, 10 workers landed 135 of 200 tasks and 50 workers landed 73.
+- [With four verification slots](docs/pilot/REVIEW.md) at 250 requests per second, the optimistic policy (`optimistic_rebase`) landed 135 of 200 tasks with 10 workers and 73 with 50. The serial and batched policies landed all 200 at both sizes.
 
 [Protocol](PROTOCOL.md) · [Adapter contract](ADAPTER.md) · [Report an incident](INCIDENT.md) · [Licence](LICENSE)

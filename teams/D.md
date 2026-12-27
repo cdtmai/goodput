@@ -41,7 +41,9 @@ for w in 2 10 20; do
 done
 python3 -c 'import json,sys
 for f in sys.argv[1:]:
-    r=json.load(open(f)); print(r["workers"], r["verified"], round(r["active_tasks_s"],2), r["land_p99_s"] and round(r["land_p99_s"],2))' "$out"/w*.jsonl
+    r=json.load(open(f))
+    if not r["valid"]: print(r["workers"], "FAILED", r["error"]); continue
+    print(r["workers"], r["verified"], round(r["active_tasks_s"],2), r["land_p99_s"] and round(r["land_p99_s"],2))' "$out"/w*.jsonl
 ```
 
-Each line shows workers, verified tasks, verified tasks per second and p99 seconds to land. Repeat with at least three seeds before plotting. **Done when** another person can regenerate the plot from saved records, with failed and untested points visible. The runner accepts at most 100 workers, so a 1,000-worker point needs new work and a suitable host.
+Each line shows workers, verified tasks, verified tasks per second and p99 seconds to land. A run that failed shows `FAILED` with its error. Keep it in the results. Repeat with at least three seeds before plotting. **Done when** another person can regenerate the plot from saved records, with failed and untested points visible. The runner accepts at most 100 workers, so a 1,000-worker point needs new work and a suitable host.

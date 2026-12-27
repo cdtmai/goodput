@@ -4,7 +4,7 @@ No recordings to watch. Run one example, then pick a task.
 
 ## 1. Get the code (5 minutes)
 
-You need Python 3.10 or newer and Git, on Linux or macOS. There is nothing to install.
+You need Python 3.10 or newer and **Git 2.40 or newer**, on Linux or macOS. Nothing else to install. The test suite includes packing tests that use `git merge-tree --merge-base`, which older Git rejects. With an older Git, skip the test command and use the serial example in step 2.
 
 ```sh
 git clone https://github.com/cdtmai/goodput.git && cd goodput
