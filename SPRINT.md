@@ -16,11 +16,11 @@ Three leads to investigate are disk growth during local builds, competing submis
 
 ## Day 3 · Wednesday 30 December
 
-Use the [local observations](FINDINGS.md) as a starting point. A brings two anonymised cases or labels synthetic stand-ins. B repeats the setup-only and overlapping controls on another host. Run the independent workload at 10 workers. Step up to 50 and then 100 only within host limits. Compare full clones and worktrees. If a failure appears, reduce it to the smallest case and compare serial workspace creation with concurrent creation. A failed setup is a finding to isolate. A clean local run says nothing about remote locks or terabyte-scale build artifacts.
+Use the [local observations](FINDINGS.md) as a starting point. A brings two anonymised cases or labels synthetic stand-ins. B repeats the setup-only and overlapping controls on another host. Capture a syscall trace on a host that supports tracing, compare with untraced repetitions and redact paths before sharing. C uses [the common interface](ADAPTER.md). Run the independent workload at 10 workers. Step up to 50 and then 100 only within host limits. Compare full clones and worktrees. If a failure appears, reduce it to the smallest case and compare serial workspace creation with concurrent creation. A failed setup is a finding to isolate. A clean local run says nothing about remote locks or terabyte-scale build artifacts.
 
 ## Friday 1 January · Asynchronous
 
-Use queue_run.py to separate setup time, worker refresh, queue wait and final drain. Compare the same fixture with and without artificial delay. Record successful landings separately from blocked edits. C demonstrates that an unresolved change cannot earn credit.
+Reproduce the [policy comparison](POLICIES.md) and check terminal failures before interpreting rates. Use queue_run.py to separate setup time, worker refresh, queue wait and final drain. Compare the same fixture with and without artificial delay. Record successful landings separately from blocked edits. C demonstrates that an unresolved change cannot earn credit.
 
 ## Sunday 3 January · 17:00 GMT
 
@@ -28,6 +28,6 @@ Five minutes per task. Review pooled runs and the Jujutsu equivalence check. If 
 
 ## Week two · 4–10 January
 
-Keep one intervention per comparison. For metadata failures, vary workspace admission. For queueing, compare serial validation against a batched candidate on the same tasks. For handoffs, use eight workers and 16 paired tasks, alternating shared versus split ownership across five matched orders. Keep live agents separate and optional.
+Keep one intervention per comparison. For metadata failures, vary workspace admission. For queueing, test whether the measured policy differences survive a larger workload or real tests. For handoffs, use eight workers and 16 paired tasks, alternating shared versus split ownership across five matched orders. Keep live agents separate and optional.
 
 On 10 January at 17:00 GMT, bring one figure, the command that produced it, negative results and the smallest useful next experiment. Publish the best existing configuration if it meets the need. Otherwise identify the specific missing capability. A new VCS needs evidence that the underlying representation or protocol prevents a simpler solution.

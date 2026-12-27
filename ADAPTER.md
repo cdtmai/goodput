@@ -1,0 +1,19 @@
+# Implementing a challenger
+
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git is the only registered backend today. Task C adds a class implementing VCSBackend, registers it under jj in BACKENDS and selects it with --engine jj. No separate queue or scoring implementation.
+
+## Contract
+
+- The factory receives an empty disposable root and a mode. Return an explicit unsupported outcome for capabilities the backend cannot model. Never silently substitute a different backend.
+- init_repo creates the canonical checkout at main. The fixture writes ordinary files there. snapshot commits them and returns an immutable revision. Expose the backend version, workspace mode, storage implementation and export boundary.
+- create_workspace(wid) returns an isolated slot starting at base. refresh(ws, rev) discards prior scratch state and resets that slot to the exact revision. Concurrent slots must not mutate one another.
+- commit(ws, message) records the candidate and returns its immutable revision. tree(ws) returns its immutable content identity or raises on a dirty or unresolved state. Verification reads that exact checkout.
+- assemble(parent, changes) reconstructs a candidate at the integration checkout, applying each proposal in order. Return false for a text conflict, raise for transport or storage errors. A failed group can be bisected. Always start from the supplied parent, including after a failed batch.
+- publish(ws, revision, expected, tree) checks the tested tree and parent. Atomically advance canonical main only if its current value equals expected. Return false for a stale parent and raise on other failures. Never credit a private head or a deferred conflict. Include required export work in the publication cost.
+- audit(head, tree) checks the canonical target and makes its exact contents available at main for final verification. The shared runner owns task truth, retry limits and timing.
+
+## Before comparing numbers
+
+Run two disjoint changes, a linked pair, a deliberately stale publication and a wrong-tree candidate. Compare task IDs and final file contents, not backend-specific hashes. Validate the adapter under all policies it claims to support. Preserve failures. A local-only success cannot stand in for a remote publication measurement.
+
+The optimistic policy reconstructs a scripted edit after a stale rejection. This models the cost of checking a revised candidate. It does not run a specific product's rebase command or reproduce hosted branch protection.

@@ -7,40 +7,37 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier, Semaphore
 from time import perf_counter
-from bench import git
+from vcs import backend, BACKENDS
 
 
-def probe(n, serial, repeat, edits=False, matched=False):
+def probe(n, serial, repeat, edits=False, matched=False, engine="git"):
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        repo = root / "source"
-        git(root, "init", "-q", "-b", "main", str(repo))
+        v = backend(engine, root, "worktree")
+        v.init_repo()
         for i in range(n if edits or matched else 1):
-            (repo / f"file{i}").write_text("base\n")
-        git(repo, "add", ".")
-        git(repo, "commit", "-qm", "initial")
-        base = git(repo, "rev-parse", "HEAD").stdout.strip()
+            (v.main / f"file{i}").write_text("base\n")
+        v.snapshot()
         ready, limit = Barrier(n, timeout=60), Semaphore(1 if serial else n)
 
         def create(i):
             ready.wait()
-            with limit:
-                p = git(repo, "worktree", "add", "-q", "--detach",
-                        str(root / f"w{i}"), base, check=False)
             stage = "create"
-            if edits and not p.returncode:
-                stage = "commit"
-                ws = root / f"w{i}"
-                (ws / f"file{i}").write_text("changed\n")
-                p = git(ws, "commit", "-qam", f"task-{i}", check=False)
-            if p.returncode:
-                return dict(worker=i, stage=stage, code=p.returncode, error=p.stderr.strip().replace(tmp, "<tmp>"))
+            try:
+                with limit:
+                    ws = v.create_workspace(i)
+                if edits:
+                    stage = "commit"
+                    (ws / f"file{i}").write_text("changed\n")
+                    v.commit(ws,f"task-{i}")
+            except Exception as exc:
+                return dict(worker=i,stage=stage,error=str(exc).replace(tmp,"<tmp>"))
         start = perf_counter()
         with ThreadPoolExecutor(n) as pool:
             errors = list(filter(None, pool.map(create, range(n))))
         return dict(repeat=repeat, edits=edits, files=n if edits or matched else 1, workers=n, mode="serial" if serial else "burst",
                     errors=errors, elapsed_s=perf_counter()-start,
-                    version=git(repo, "--version").stdout.strip())
+                    backend=engine,version=v.version)
 
 
 if __name__ == "__main__":
@@ -49,9 +46,10 @@ if __name__ == "__main__":
     p.add_argument("--repeats", type=int, default=3)
     p.add_argument("--edits", action="store_true")
     p.add_argument("--matched", action="store_true", help="one file per worker, also without edits")
+    p.add_argument("--engine",choices=BACKENDS,default="git")
     a = p.parse_args()
     for repeat in range(a.repeats):
         order = [True, False]
         random.Random(repeat).shuffle(order)
         for serial in order:
-            print(json.dumps(probe(a.workers, serial, repeat, a.edits, a.matched)), flush=True)
+            print(json.dumps(probe(a.workers, serial, repeat, a.edits, a.matched, a.engine)), flush=True)

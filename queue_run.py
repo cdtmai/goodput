@@ -1,18 +1,18 @@
-"""Reusable worker slots and one serial integration queue. No external services."""
+"""Finite fixed-rate or closed-loop replay against a common publication contract."""
 import argparse
 import json
-import os
 import platform
 import queue
-import subprocess
-import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter as clock, sleep
-from bench import git, fixture, quantile, verify, confirm_main
 
+from vcs import backend, BACKENDS
+from workload import fixture, verify, quantile
+
+POLICIES = ("serial_queue","optimistic_rebase","batched_queue")
 MODES = ("cold", "pooled", "clone", "reflink")
 
 
@@ -33,171 +33,232 @@ def storage(root):
     return counts
 
 
-def provision(root, main, ws, mode, base):
-    if mode == "clone":
-        git(root, "clone", "-q", "--no-local", str(main), str(ws))
-    elif mode == "reflink":
-        if sys.platform == "darwin":
-            args = ["cp","-cR",str(main),str(ws)]
-        elif sys.platform.startswith("linux"):
-            args = ["cp","-R","--reflink=always",str(main),str(ws)]
-        else:
-            raise NotImplementedError("No strict copy-on-write method for this platform")
-        result = subprocess.run(args, capture_output=True, text=True, timeout=90)
-        if result.returncode:
-            raise NotImplementedError(result.stderr.strip().replace(str(root),"<tmp>")[:240])
-    else:
-        git(main,"worktree","add","-q","--detach",str(ws),base)
-
-
-def replay(mode, workers, rounds, delay, kind="independent", seed=1, retries=0):
+def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
+           policy="serial_queue",batch=4,rate=0.,engine="git",verify_slots=4):
     n = workers
-    if mode not in MODES or not (1 <= n <= 100 and 1 <= rounds <= 20 and
-                                 0 <= delay <= 10 and 0 <= retries <= 3):
-        raise ValueError("invalid or out-of-range options")
-    with tempfile.TemporaryDirectory(prefix="goodput-") as temp:
-        root = Path(temp)
-        main = root / "main"
-        main.mkdir()
-        git(main,"init","-q","-b","main")
-        tasks = fixture(main,kind,n*rounds,seed)
-        git(main,"add",".")
-        git(main,"commit","-qm","base")
-        base = git(main,"rev-parse","HEAD").stdout.strip()
+    if (mode not in MODES or policy not in POLICIES or kind not in ("independent","hot","linked")
+            or not 1<=n<=100 or not 1<=rounds<=20 or not 0<=delay<=10
+            or not 0<=retries<=100 or not 1<=batch<=100 or not 1<=verify_slots<=100
+            or not (rate==0 or .1<=rate<=10000)):
+        raise ValueError("invalid workload or option outside local limits")
+    with tempfile.TemporaryDirectory(prefix="goodput-") as tmp:
+        root = Path(tmp)
+        v = backend(engine,root,mode)
+        v.init_repo()
+        tasks = fixture(v.main,kind,n*rounds,seed)
+        rev = v.snapshot()
+        state = [(rev,v.tree(v.main),())]
         before = storage(root)
-        slots = [root / f"w{i}" for i in range(n)]
-        provision_start = clock()
-
-        def init(ws):
-            provision(root,main,ws,mode,base)
-
-        if mode == "pooled":
-            for ws in slots:
-                init(ws)
+        t0 = clock()
+        if mode=="pooled":
+            slots = [v.create_workspace(i) for i in range(n)]
         else:
             with ThreadPoolExecutor(n) as pool:
-                list(pool.map(init,slots))
-        setup = clock()-provision_start
+                slots = list(pool.map(v.create_workspace,range(n)))
+        setup = clock()-t0
         after = storage(root)
-        separate = mode in ("clone","reflink")
-        landed, events = [], []
-        pending = queue.Queue()
-        # A single dispatcher owns main. Workers read a published immutable revision.
-        head = [(base,0)]
-        barrier = threading.Barrier(n, timeout=90)
+        pending, arrivals = queue.Queue(), queue.Queue()
+        lock, stop = threading.Lock(), threading.Event()
+        verifier = threading.Semaphore(verify_slots)
+        ready = threading.Barrier(n,timeout=60)
+        checks, events, schedule = [], [], []
+        optimistic = policy=="optimistic_rebase"
         start = clock()
 
-        def produce(i):
+        def now():
+            return clock()-start
+
+        def offer():
+            # A separate producer enqueues work regardless of worker availability.
+            for i in range(len(tasks)):
+                if stop.wait(max(0,i/rate-now())):
+                    return
+                schedule.append(now())
+                arrivals.put(i)
+            for _ in slots:
+                arrivals.put(None)
+
+        def validate(ws,change,snap,group):
+            old,_,prior = snap
+            ids = tuple(e["task"] for e in group)
+            tree = v.tree(ws)
+            with verifier:
+                begin = now()
+                sleep(delay)
+                status = verify(ws,[tasks[i] for i in prior+ids])
+                end = now()
+            if status=="missing_write":
+                raise RuntimeError("acknowledged change missing")
+            with lock:
+                if status=="ok":
+                    if v.publish(ws,change,old,tree):
+                        state[0] = (change,tree,prior+ids)
+                        for e in group:
+                            e.update(main=change,tree=tree)
+                    else:
+                        status = "stale_main"
+                checks.append(dict(ids=ids,status=status,begin_s=begin,end_s=end,
+                                   expected_main=old,tree=tree))
+            return status
+
+        def finish(group,status):
+            end = now()
+            for e in group:
+                e.update(status=status,end_s=end)
+                events.append(e)
+            for e in group:
+                e.pop("_ack").set()
+
+        def integrate(group):
+            snap = state[0]
+            for e in group:
+                e.setdefault("begin_s",now())
+                e.setdefault("stale_by",len(snap[2])-e["generation"])
+            changes = [(slots[e["worker"]],e["change"]) for e in group]
+            status = "text_conflict"
+            if v.assemble(snap[0],changes):
+                change = v.commit(v.main,"integrate "+str([e["task"] for e in group]))
+                status = validate(v.main,change,snap,group)
+            if status=="stale_main":
+                raise RuntimeError("unexpected external writer")
+            if status!="ok" and len(group)>1:
+                mid = len(group)//2
+                integrate(group[:mid])
+                integrate(group[mid:])
+            else:
+                finish(group,status)
+
+        def worker(i):
             ws = slots[i]
             try:
-                barrier.wait()
-                for j in range(rounds):
-                    task = j*n+i
-                    name,value = tasks[task]
+                ready.wait()
+                j = 0
+                while not stop.is_set():
+                    if rate:
+                        idx = arrivals.get()
+                        if idx is None:
+                            break
+                        offered = schedule[idx]
+                    else:
+                        if j==rounds:
+                            break
+                        idx = j*n+i
+                        offered = now()
+                        j += 1
+                    name,value = tasks[idx]
                     for attempt in range(1,retries+2):
-                        t = clock()
-                        rev,generation = head[0]
-                        if separate and rev != base:
-                            git(ws,"fetch","-q","--no-tags",str(main),rev)
-                        git(ws,"reset","--hard","-q",rev)
+                        if stop.is_set():
+                            return
+                        t = now()
+                        with lock:
+                            snap = state[0]
+                        v.refresh(ws,snap[0])
                         with (ws / name).open("a") as f:
                             f.write(value+"\n")
-                        git(ws,"commit","-qam",f"task-{task}")
-                        change = git(ws,"rev-parse","HEAD").stdout.strip()
-                        ack = threading.Event()
-                        e = dict(task=task, worker=i, attempt=attempt, base=rev,
-                                 generation=generation, change=change, start_s=t-start,
-                                 submit_s=clock()-start)
-                        pending.put((e,ack))
-                        while not ack.wait(.1):
-                            if stop.is_set():
-                                return
-                        if e["status"] != "text_conflict":
+                        change = v.commit(ws,f"task-{idx}")
+                        e = dict(task=idx,worker=i,attempt=attempt,base=snap[0],
+                                 generation=len(snap[2]),change=change,arrival_s=offered,
+                                 start_s=t,submit_s=now())
+                        if optimistic:
+                            e.update(begin_s=now())
+                            status = validate(ws,change,snap,[e])
+                            with lock:
+                                e.update(status=status,end_s=now(),
+                                         stale_by=len(state[0][2])-len(snap[2])-int(status=="ok"))
+                                events.append(e)
+                        else:
+                            ack = threading.Event()
+                            e["_ack"] = ack
+                            pending.put(e)
+                            while not ack.wait(.1):
+                                if stop.is_set():
+                                    return
+                        if e["status"] not in ("stale_main","text_conflict"):
                             break
             finally:
                 pending.put(None)
 
-        stop = threading.Event()
-        with ThreadPoolExecutor(n) as pool:
-            jobs = [pool.submit(produce,i) for i in range(n)]
+        with ThreadPoolExecutor(n+1) as pool:
+            jobs = [pool.submit(worker,i) for i in range(n)]
+            if rate:
+                jobs.append(pool.submit(offer))
             try:
-                finished = 0
-                while finished < n:
-                    item = pending.get()
-                    if item is None:
-                        finished += 1
+                done = 0
+                while done<n:
+                    e = pending.get()
+                    if e is None:
+                        done += 1
                         continue
-                    e,ack = item
-                    idx = e["task"]
-                    e["begin_s"] = clock()-start
-                    e["stale_by"] = len(landed)-e["generation"]
-                    if separate:
-                        git(main,"fetch","-q","--no-tags",str(slots[e["worker"]]),e["change"])
-                    pick = git(main,"cherry-pick","--no-commit",e["change"],check=False)
-                    if pick.returncode:
-                        if not git(main,"ls-files","-u").stdout:
-                            raise RuntimeError(pick.stderr)
-                        status = "text_conflict"
-                    else:
-                        sleep(delay)
-                        status = verify(main,landed+[tasks[idx]])
-                    if status == "ok":
-                        tree = git(main,"write-tree").stdout.strip()
-                        git(main,"commit","-qm",f"land-{idx}")
-                        rev = confirm_main(main,tree,landed+[tasks[idx]])
-                        landed.append(tasks[idx])
-                        head[0] = rev,len(landed)
-                        e.update(main=rev,tree=tree)
-                    else:
-                        git(main,"reset","--hard","-q","HEAD")
-                    e.update(status=status, end_s=clock()-start)
-                    events.append(e)
-                    ack.set()
+                    group = [e]
+                    while policy=="batched_queue" and len(group)<batch:
+                        try:
+                            item = pending.get_nowait()
+                        except queue.Empty:
+                            break
+                        if item is None:
+                            done += 1
+                        else:
+                            group.append(item)
+                    integrate(group)
                 for job in jobs:
                     job.result()
             finally:
                 stop.set()
-        confirm_main(main,git(main,"rev-parse","main^{tree}").stdout.strip(),landed)
-        elapsed = clock()-start
-        valid = not any(e["status"]=="missing_write" for e in events)
+                for _ in slots:
+                    arrivals.put(None)
+        final,tree,credited = state[0]
+        v.audit(final,tree)
+        if len(set(credited))!=len(credited) or verify(v.main,[tasks[i] for i in credited])!="ok":
+            raise RuntimeError("invalid final state")
+        elapsed = now()
         waits = [e["begin_s"]-e["submit_s"] for e in events]
-        times = [e["end_s"]-e["submit_s"] for e in events]
-        ends = [e["end_s"]-e["submit_s"] for e in events if e["status"]=="ok"]
-        points = sorted([(e["submit_s"],1) for e in events]+[(e["begin_s"],-1) for e in events])
-        depth = peak = 0
-        for _,delta in points:
-            depth += delta
-            peak = max(peak,depth)
+        decisions = [e["end_s"]-e["submit_s"] for e in events]
+        ends = [e["end_s"]-e["arrival_s"] for e in events if e["status"]=="ok"]
+        last = {e["task"]:e for e in events}
+        if len(last)!=len(tasks):
+            raise RuntimeError("incomplete event ledger")
+        changes = sorted([(e["arrival_s"],1) for e in last.values()]+
+                         [(e["end_s"],-1) for e in last.values()])
+        peak = outstanding = 0
+        for _,delta in changes:
+            outstanding += delta
+            peak = max(peak,outstanding)
         extra = {k:after[k]-before[k] for k in before}
-        return dict(valid=valid,git=git(main,"--version").stdout.strip(),host=platform.system(),
-                    setup_s=setup,active_s=elapsed,verified=len(landed),
-                    active_tasks_s=len(landed)/elapsed if valid else None,
-                    inclusive_tasks_s=len(landed)/(elapsed+setup) if valid else None,
-                    base_bytes=sum(before.values()), setup_delta_bytes=extra,
-                    setup_amplification=sum(extra.values())/sum(before.values()),
-                    final_bytes=storage(root), peak_waiting=peak, wait_p50_s=quantile(waits,.5),
-                    decision_p99_s=quantile(times,.99), land_p99_s=quantile(ends,.99) if ends else None,
+        total = len(credited)
+        return dict(valid=True,version=v.version,host=platform.system(),setup_s=setup,
+                    active_s=elapsed,verified=total,active_tasks_s=total/elapsed,
+                    inclusive_tasks_s=total/(elapsed+setup),base_bytes=sum(before.values()),
+                    setup_delta_bytes=extra,setup_amplification=sum(extra.values())/sum(before.values()),
+                    final_bytes=storage(root),peak_outstanding=peak,wait_p50_s=quantile(waits,.5),
+                    decision_p99_s=quantile(decisions,.99),land_p99_s=quantile(ends,.99) if ends else None,
                     stale_p50=quantile([e["stale_by"] for e in events],.5),
-                    drain_s=max(e["end_s"] for e in events)-max(e["submit_s"] for e in events),
-                    attempts_per_task=len(events)/len(tasks),events=events)
+                    drain_s=max(e["end_s"] for e in events)-max(e["arrival_s"] for e in events),
+                    checks_per_landing=len(checks)/total if total else None,
+                    verifier_s=sum(c["end_s"]-c["begin_s"] for c in checks),
+                    stale_rejections=sum(e["status"]=="stale_main" for e in events),
+                    attempts_per_task=len(events)/len(tasks),checks=checks,events=events)
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--modes", nargs="+", choices=MODES, default=["cold","pooled"])
-    p.add_argument("--workers", type=int, default=4)
-    p.add_argument("--rounds", type=int, default=3)
-    p.add_argument("--delay", type=float, default=.05)
-    p.add_argument("--kind", choices=["independent","hot","linked"], default="independent")
-    p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--retries", type=int, default=0)
+    p.add_argument("--engine",choices=BACKENDS,default="git")
+    p.add_argument("--modes",nargs="+",choices=MODES,default=["pooled"])
+    p.add_argument("--policies",nargs="+",choices=POLICIES,default=["serial_queue"])
+    p.add_argument("--workers",type=int,default=4)
+    p.add_argument("--rounds",type=int,default=3)
+    p.add_argument("--delay",type=float,default=.05)
+    p.add_argument("--kind",choices=["independent","hot","linked"],default="independent")
+    p.add_argument("--seed",type=int,default=1)
+    p.add_argument("--retries",type=int,default=3)
+    p.add_argument("--rate",type=float,default=0)
+    p.add_argument("--batch",type=int,default=4)
+    p.add_argument("--verify-slots",type=int,default=4)
     args = vars(p.parse_args())
-    modes = args.pop("modes")
+    modes, policies = args.pop("modes"),args.pop("policies")
     for mode in modes:
-        try:
-            result = replay(mode,**args)
-        except NotImplementedError as exc:
-            result = dict(valid=False, unsupported=True, error=str(exc))
-        except (RuntimeError,subprocess.TimeoutExpired,OSError,threading.BrokenBarrierError) as exc:
-            result = dict(valid=False, error=str(exc))
-        print(json.dumps(dict(mode=mode,**args,**result)),flush=True)
+        for policy in policies:
+            try:
+                result = replay(mode,policy=policy,**args)
+            except Exception as exc:
+                result = dict(valid=False,unsupported=isinstance(exc,NotImplementedError),error=str(exc))
+            print(json.dumps(dict(mode=mode,policy=policy,**args,**result)),flush=True)

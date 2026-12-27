@@ -48,16 +48,69 @@ class QueueChecks(unittest.TestCase):
         self.assertEqual(replay("clone",2,2,0)["verified"],4)
 
     def test_wrong_tree(self):
-        from bench import git, confirm_main
+        from vcs import GitBackend
         from tempfile import TemporaryDirectory
+        from pathlib import Path
         with TemporaryDirectory() as repo:
-            git(repo,"init","-q","-b","main")
-            git(repo,"commit","-qm","base","--allow-empty")
+            v = GitBackend(Path(repo),"pooled")
+            v.init_repo()
+            (v.main / "file").write_text("one")
+            rev = v.snapshot()
+            ws = v.create_workspace(0)
+            (ws / "file").write_text("two")
+            new = v.commit(ws,"edit")
             with self.assertRaises(RuntimeError):
-                confirm_main(repo,"mismatched",[])
+                v.publish(ws,new,rev,"unverified-tree")
+            self.assertTrue(v.publish(ws,new,rev,v.tree(ws)))
+            self.assertFalse(v.publish(ws,new,rev,v.tree(ws)))
 
     def test_semantic(self):
         from queue_run import replay
         r = replay("pooled", 2, 2, 0, "linked")
         self.assertEqual(r["verified"],2)
         self.assertEqual(sum(e["status"]=="semantic" for e in r["events"]),2)
+
+    def test_open_loop(self):
+        from queue_run import replay
+        r = replay("pooled",1,4,.02,rate=500)
+        self.assertGreaterEqual(r["peak_outstanding"],2)
+        self.assertEqual(r["verified"],4)
+
+    def test_all_policies_reject_invalid_combinations(self):
+        from queue_run import replay, POLICIES
+        for p in POLICIES:
+            r = replay("pooled",4,2,0,"linked",policy=p,retries=10)
+            self.assertEqual(r["verified"],4)
+            self.assertEqual(sum(e["status"]=="semantic" for e in r["events"]),4)
+
+    def test_batch_split(self):
+        from queue_run import replay
+        r = replay("pooled",8,2,.03,"linked",policy="batched_queue")
+        self.assertEqual(r["verified"],8)
+        for c in r["checks"]:
+            if len(c["ids"])>1 and c["status"]!="ok":
+                self.assertTrue(all(any(e["task"]==i for e in r["events"]) for i in c["ids"]))
+
+    def test_shared_backend(self):
+        from setup_probe import probe
+        self.assertFalse(probe(2,True,0,edits=True)["errors"])
+
+class ArchiveChecks(unittest.TestCase):
+    def test_matched_results(self):
+        import json
+        from pathlib import Path
+        from queue_run import POLICIES
+        for name,delay in (("zero",0),("policies",.05)):
+            path = Path(__file__).parent / "results" / f"{name}-7430.jsonl"
+            rows = list(map(json.loads,path.read_text().splitlines()))
+            self.assertEqual(len(rows),18)
+            self.assertEqual({(r["kind"],r["seed"],r["policy"]) for r in rows},
+                             {(k,i,p) for k in ("hot","independent") for i in (1,2,3) for p in POLICIES})
+            for r in rows:
+                self.assertTrue(r["valid"])
+                self.assertEqual(r["delay"],delay)
+                landed = [e for e in r["events"] if e["status"]=="ok"]
+                self.assertEqual(len(landed),r["verified"])
+                self.assertEqual(len({e["task"] for e in landed}),len(landed))
+                self.assertEqual({e["task"] for e in r["events"]},set(range(24)))
+                self.assertTrue(all(e["main"] and e["tree"] for e in landed))
