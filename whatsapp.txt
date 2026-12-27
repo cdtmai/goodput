@@ -1,0 +1,28 @@
+*CDTM Applied AI Lab · Sunday calls*
+
+Everyone is welcome on Sundays, 17:00–17:30 GMT. You can join just to listen, even if it’s your first time or you missed last week.
+
+We have 30 minutes together. Let’s use them to look at work in progress, resolve blockers and make decisions.
+
+• Before speaking, please read the latest notes and agenda. If you haven’t caught up, feel free to listen and ask for context here in the group.
+• Let people finish. Keep questions short and connected to the decision at hand. If an assumption looks wrong, please say so.
+• If someone asks about something we’ve covered, share the link kindly. If the notes don’t answer it, let’s improve them.
+
+We’ll post a short public recap after each call, with decisions, open questions and next steps. You can contribute during the week even if Sundays don’t work for you.
+
+
+*Goodput · 28 December to 10 January*
+
+We tried creating 50 Git worktrees at once on a small local repo. In 6 of 30 runs, setup failed before anyone edited a file. Creating them one at a time worked in all 30 runs.
+
+What happens once the workspaces are ready and changes start queuing up?
+
+We’re putting together a team of 2–4 people for two weeks.
+
+*A · Workloads* Bring an anonymised incident and turn it into a repeatable test.
+*B · Git* Reproduce the setup failure and measure how long changes wait when workers reuse workspaces.
+*C · Alternatives* Plug Jujutsu (jj) into the same runner. Count changes only when they pass the same tests on main.
+
+Reply with A, B or C, what you can take on and your availability. A single example from your own work is welcome too.
+
+First check on 30 December. We’ll review results on 3 January and decide what to build, if anything, on 10 January. Both Sunday calls start at 17:00 GMT.

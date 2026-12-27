@@ -1,0 +1,160 @@
+import unittest
+from bench import run
+from report import frontier, flatten
+
+
+class Smoke(unittest.TestCase):
+    def test_independent(self):
+        for mode in ("worktree", "clone", "serial-setup"):
+            r = run(mode,"independent",2)
+            self.assertTrue(r["valid"])
+            self.assertEqual(r["verified"],2)
+
+    def test_linked(self):
+        for seed in (1, 5):
+            r = run("serial-setup","linked",2,seed)
+            self.assertEqual([e["status"] for e in r["events"]], ["ok","semantic"])
+            self.assertTrue(r["valid"])
+
+    def test_hot(self):
+        r = run("clone","hot",2,4)
+        self.assertEqual([e["status"] for e in r["events"]], ["ok","text_conflict"])
+
+    def test_frontier(self):
+        self.assertEqual(frontier({"a":(4,2,1),"b":(3,3,1),"c":(5,4,3)}),{"a","c"})
+
+    def test_pairing(self):
+        row=dict(workload="hot",workers=10,valid=False)
+        with self.assertRaises(ValueError):
+            list(flatten([dict(row,mode="a",seed=1),dict(row,mode="b",seed=2)]))
+
+    def test_limits(self):
+        with self.assertRaises(ValueError):
+            run("clone","linked",3)
+
+
+class QueueChecks(unittest.TestCase):
+    def test_reuse(self):
+        from queue_run import replay
+        r = replay("pooled", 2, 3, .01)
+        self.assertTrue(r["valid"])
+        self.assertEqual(r["verified"], 6)
+        self.assertEqual(len({e["main"] for e in r["events"]}),6)
+        self.assertTrue(all(e["end_s"]>=e["begin_s"]>=e["submit_s"] for e in r["events"]))
+        self.assertGreaterEqual(r["setup_amplification"],0)
+
+    def test_clone_sync(self):
+        from queue_run import replay
+        self.assertEqual(replay("clone",2,2,0)["verified"],4)
+
+    def test_wrong_tree(self):
+        from vcs import GitBackend
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as repo:
+            v = GitBackend(Path(repo),"pooled")
+            v.init_repo()
+            (v.main / "file").write_text("one")
+            rev = v.snapshot()
+            ws = v.create_workspace(0)
+            (ws / "file").write_text("two")
+            new = v.commit(ws,"edit")
+            with self.assertRaises(RuntimeError):
+                v.publish(ws,new,rev,"unverified-tree")
+            self.assertTrue(v.publish(ws,new,rev,v.tree(ws)))
+            self.assertFalse(v.publish(ws,new,rev,v.tree(ws)))
+
+    def test_semantic(self):
+        from queue_run import replay
+        r = replay("pooled", 2, 2, 0, "linked")
+        self.assertEqual(r["verified"],2)
+        self.assertEqual(sum(e["status"]=="semantic" for e in r["events"]),2)
+
+    def test_open_loop(self):
+        from queue_run import replay
+        r = replay("pooled",1,4,.02,rate=500)
+        self.assertGreaterEqual(r["peak_outstanding"],2)
+        self.assertEqual(r["verified"],4)
+
+    def test_all_policies_reject_invalid_combinations(self):
+        from queue_run import replay, POLICIES
+        for p in POLICIES:
+            r = replay("pooled",4,2,0,"linked",policy=p,retries=10)
+            self.assertEqual(r["verified"],4)
+            self.assertEqual(sum(e["status"]=="semantic" for e in r["events"]),4)
+
+    def test_batch_split(self):
+        from queue_run import replay
+        r = replay("pooled",8,2,.03,"linked",policy="batched_queue")
+        self.assertEqual(r["verified"],8)
+        for c in r["checks"]:
+            if len(c["ids"])>1 and c["status"]!="ok":
+                self.assertTrue(all(any(e["task"]==i for e in r["events"]) for i in c["ids"]))
+
+    def test_shared_backend(self):
+        from setup_probe import probe
+        self.assertFalse(probe(2,True,0,edits=True)["errors"])
+
+class ArchiveChecks(unittest.TestCase):
+    def test_matched_results(self):
+        import json
+        from pathlib import Path
+        from queue_run import POLICIES
+        for name,delay in (("zero",0),("policies",.05)):
+            path = Path(__file__).parent / "results" / f"{name}-7430.jsonl"
+            rows = list(map(json.loads,path.read_text().splitlines()))
+            self.assertEqual(len(rows),18)
+            self.assertEqual({(r["kind"],r["seed"],r["policy"]) for r in rows},
+                             {(k,i,p) for k in ("hot","independent") for i in (1,2,3) for p in POLICIES})
+            for r in rows:
+                self.assertTrue(r["valid"])
+                self.assertEqual(r["delay"],delay)
+                landed = [e for e in r["events"] if e["status"]=="ok"]
+                self.assertEqual(len(landed),r["verified"])
+                self.assertEqual(len({e["task"] for e in landed}),len(landed))
+                self.assertEqual({e["task"] for e in r["events"]},set(range(24)))
+                self.assertTrue(all(e["main"] and e["tree"] for e in landed))
+
+class SweepTests(unittest.TestCase):
+    def test_archive(self):
+        from audit import audit
+        from pathlib import Path
+        for suite in ("load","conflicts"):
+            records = audit(Path(__file__).parent/"results"/f"{suite}-1812.jsonl",suite)
+            self.assertEqual(len(records),12)
+
+    def test_controls(self):
+        from queue_run import replay
+        for opts in (dict(conflict_rate=.1),dict(conflict_mode="semantic",conflict_rate=.51),
+                     dict(kind="hot",conflict_mode="textual"),dict(backoff_ms=-1)):
+            with self.assertRaises(ValueError):
+                replay("pooled",2,1,0,**opts)
+
+class AdmissionAndPacking(unittest.TestCase):
+    def test_evidence(self):
+        from review import rows
+        for name, n in (("fanout",2),("strategies",33),("pools",12)):
+            self.assertEqual(len(rows(name)),n)
+
+    def test_unsupported_packing(self):
+        from queue_run import replay
+        with self.assertRaises(ValueError):
+            replay("clone",2,1,0,policy="batched_queue",greedy=True)
+        with self.assertRaises(ValueError):
+            replay("pooled",2,1,0,disjoint=True)
+
+    def test_smoke_against_published_parent(self):
+        from queue_run import replay
+        for seed in (1,5):
+            r = replay("pooled",1,2,0,kind="linked",seed=seed,
+                       policy="batched_queue",greedy=True,disjoint=True,smoke_ms=2)
+            self.assertEqual([e["status"] for e in r["events"]],["ok","smoke_reject"])
+            self.assertEqual(len(r["checks"]),1)
+
+    def test_repack(self):
+        from queue_run import replay
+        r = replay("pooled",4,3,.01,policy="batched_queue",greedy=True,
+                   conflict_mode="textual",conflict_rate=.5,retries=6)
+        self.assertEqual(r["verified"],12)
+        self.assertEqual(r["text_splits"],0)
+        self.assertEqual(len(r["probes"]),len(r["events"]))
