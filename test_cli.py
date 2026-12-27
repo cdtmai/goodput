@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import runpy
 import unittest
 from pathlib import Path
@@ -23,6 +24,16 @@ class CommandLine(unittest.TestCase):
         for name in ("Goodput", "Throughput", "Latency to decision", "Contention",
                      "Correctness", "Workspace cost"):
             self.assertIn(name, out)
+
+    def test_json_keeps_the_record_behind_the_summary(self):
+        code, out, _ = run("bench", "--agents", "2", "--rounds", "1", "--json")
+        self.assertEqual(code, 0)
+        summary = json.loads(out)
+        record = summary["replay"]
+        for key in ("events", "checks", "assemblies", "active_s", "setup_s", "setup_delta_bytes"):
+            self.assertIn(key, record)
+        self.assertEqual(summary["throughput_attempts_per_s"], len(record["events"]) / record["active_s"])
+        self.assertEqual(summary["goodput_tasks_per_s"], record["verified"] / record["active_s"])
 
     def test_unsupported_cells_are_not_measured(self):
         for argv in (["--engine", "jj"], ["--repo-size", "large"], ["--agents", "1000"]):

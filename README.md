@@ -43,7 +43,7 @@ Links, trade-offs, coordination layers and existing benchmarks are in [LANDSCAPE
 
 | Dimension | Question |
 | --- | --- |
-| Throughput | How many attempts are decided per second? |
+| Throughput | How many attempts, including retries and rejections, are decided per second? |
 | Latency | p50 and p99 to a decision and to landing |
 | Contention | How many conflicts, stale attempts and retries? |
 | Correctness | Was any accepted write lost? Does final `main` pass? |
@@ -55,7 +55,7 @@ Links, trade-offs, coordination layers and existing benchmarks are in [LANDSCAPE
 | Overlap | Even, hot files | Both |
 | Repository size | About 100 MB, 10 GB or more | Tiny generated repositories only |
 
-RAM is not measured yet. Untested cells are unknown, not passed.
+RAM is not measured yet. Disk per agent is setup growth divided by the number of agents. Higher throughput can mean more rework, so read it beside goodput. Untested cells are unknown, not passed.
 
 **We intend to compare two things separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). The current runner does not isolate them yet: its policies are complete Git implementations, and no other backend is registered. Any comparison must use the same correctness rules and count the cost. A system that skips checks is not faster.
 

@@ -12,7 +12,7 @@ python3 --version && git --version
 python3 -m unittest -v
 ```
 
-Expect `Ran 28 tests` and `OK`. The tests create temporary repositories and need no credentials. To contribute without write access, fork first and clone your fork.
+Expect `Ran 29 tests` and `OK`. The tests create temporary repositories and need no credentials. To contribute without write access, fork first and clone your fork.
 
 ## 2. See a failure that Git does not (5 minutes)
 
@@ -28,7 +28,9 @@ One edit changes a unit from seconds to milliseconds. The other adds a caller th
 python3 goodput.py bench --agents 10 --overlap hot
 ```
 
-Ten scripted workers append to the same few files. Under Correctness, check how many tasks were verified. Contention shows failed combinations and attempts per task. Add `--json` to save the record.
+Ten scripted workers append to the same few files. Under Correctness, check how many tasks were verified. Contention shows failed combinations and attempts per task. Add `--json` for the summary plus the full replay record (every attempt, check and timing); save that when you share a result.
+
+Read two figures with care. Throughput counts every attempt, including retries and rejections, so it can rise while delivery gets worse. Disk per agent is the total disk growth during setup divided by the number of agents, not a measurement of each one.
 
 | Term | Meaning |
 | --- | --- |

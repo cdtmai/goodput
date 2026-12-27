@@ -71,6 +71,8 @@ def bench(engine, agents, overlap, repo_size, rounds, policy, delay, retries, se
         "workspace_cost": {"setup_s": run["setup_s"],
                            "disk_bytes_per_agent": sum(run["setup_delta_bytes"].values()) / agents,
                            "ram_bytes_per_agent": None},
+        # The full ledger and timings, so every summary figure above can be checked.
+        "replay": run,
     }
 
 
@@ -110,7 +112,7 @@ def main(argv=None):
     b.add_argument("--delay", type=float, default=.05)
     b.add_argument("--retries", type=int, default=6)
     b.add_argument("--seed", type=int, default=1)
-    b.add_argument("--json", action="store_true")
+    b.add_argument("--json", action="store_true", help="print the summary with the full replay record")
     args = vars(parser.parse_args(argv))
     command = args.pop("command")
     if command == "doctor":
