@@ -11,7 +11,7 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project. [Start here](START.m
 
 ## Quickstart
 
-Python 3.10 or newer and **Git 2.40 or newer**, on Linux or macOS. Nothing else to install. The test suite includes packing tests that use `git merge-tree --merge-base`, which older Git rejects. With Git 2.28 to 2.39 you can still run the `queue_run.py` example below, which uses the serial queue.
+Python 3.10 or newer and **Git 2.40 or newer**, on Linux or macOS. Nothing else to install. The test suite includes packing tests that use `git merge-tree --merge-base`, which older Git rejects. With Git 2.28 to 2.39 you can still run `python3 goodput.py demo` below, which uses the serial queue.
 
 ```sh
 git clone https://github.com/cdtmai/goodput.git && cd goodput
