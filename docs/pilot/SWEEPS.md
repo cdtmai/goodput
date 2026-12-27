@@ -40,4 +40,4 @@ At 120/s, the batched run used 54 checks for 200 landings. At 250/s, it used 51 
 
 Start with pooled Git and a fixed batch limit of four. Repeat against serial and eight using identical incident traces, rotating order and holding verifier capacity constant. Record which option meets the operator’s delivery deadline, storage budget and required publication granularity. Test a second backend under the same conditions. A single pass cannot establish sustained capacity or justify a new controller.
 
-[Load records](results/load-1812.jsonl) · [Conflict records](results/conflicts-1812.jsonl) · [Commands and definitions](PROTOCOL.md) · [Earlier comparison](POLICIES.md)
+[Load records](../../results/load-1812.jsonl) · [Conflict records](../../results/conflicts-1812.jsonl) · [Commands and definitions](../../PROTOCOL.md) · [Earlier comparison](POLICIES.md)

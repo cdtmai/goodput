@@ -1,39 +1,75 @@
 # C · Can another backend deliver more verified work?
 
-[Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Evidence template](../EVIDENCE.md)
+[Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Landscape](../LANDSCAPE.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
-Git is the only registered backend. Jujutsu (`jj`) is the first challenger because we want to test a different workflow while retaining a Git publication boundary. There are no Jujutsu performance results yet. Start here if you understand either system's revision and workspace model.
+Git is the only registered backend. Five others are open to anyone who wants to try them. There are no results for any of them yet, and we have not installed them: follow each project's own install page.
 
-## C1 Establish equivalence
+## Before you start
 
-Run the existing contract on Git before changing anything.
+Run the existing contract on Git:
 
 ```sh
 python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Initially expect two tests and `['git']`. The tests loop over registered backends. A green suite with only Git registered tells us nothing about Jujutsu.
+Expect two tests and `['git']`. A green run with only Git registered says nothing about another system.
 
-1. Open an issue mapping the [contract](../ADAPTER.md) to a specific Jujutsu version and Git-backed storage mode. Name the authoritative branch or bookmark and the exact point at which other contributors can see the change.
-2. Add a separate adapter module and register it under `jj` in [vcs.py](../vcs.py). Keep shared scoring, fixtures and queue policy unchanged. Coordinate registration with B if both touch the same file.
-3. Exercise two independent workspaces, a textual conflict, a clean merge with incompatible units, a stale parent, a wrong tree and an unresolved change. Extend [test_contract.py](../test_contract.py) for gaps. Show that failures leave canonical main unchanged and that refreshing a workspace discards its scratch state.
-4. Compare final contents and preserved requirements. Different tools can name the same tree differently. Include every required export or synchronisation step inside the timed path.
+## Mapping checklist
 
-**Done when** the registration check lists both backends and shared tests plus explicit unresolved-state checks pass, or a small example demonstrates precisely why the contract cannot be met. The second outcome is publishable evidence. It keeps C2 blocked for the affected mode.
+Open an issue that says how your system does each operation in the [contract](../ADAPTER.md), with its version and storage mode. Write "cannot" where it cannot.
 
-## C2 Run the matched comparison
+| Operation | Question to answer |
+| --- | --- |
+| `init_repo`, `snapshot` | What is the canonical `main`, and what names an immutable revision? |
+| `create_workspace`, `refresh` | How does a worker get an isolated copy, and how is scratch state discarded? |
+| `commit`, `tree` | What identifies the exact content that will be verified? How do unresolved states show up? |
+| `assemble` | How are several changes combined on one parent, and how is a conflict reported? |
+| `publish` | Can `main` advance only if it still equals the expected parent and the tested content? |
+| `audit` | How do you read back the final contents for verification? |
 
-After C1 passes, use [queue_run.py](../queue_run.py) with the same options on each backend. The following command is for the future adapter branch only. It will not work on the launch snapshot.
+Then add an adapter, register it in [vcs.py](../vcs.py) and run [test_contract.py](../test_contract.py). Keep scoring, fixtures and queue policy unchanged. Time every export or synchronisation step.
+
+**A publishable finding** is either an adapter that passes the contract plus the tests for unresolved states, or a small reproducible example showing which operation cannot meet it. A documented gap counts.
+
+## C1 Jujutsu
+
+[Install](https://docs.jj-vcs.dev/latest/install-and-setup/) · executable `jj`
+
+Use a Git-backed repository first. Conflicts live inside commits, so show that an unresolved commit can never be published. Check how concurrent operations in the operation log affect `publish`.
+
+## C2 Pijul
+
+[Install](https://pijul.org/manual/installing.html) · executable `pijul`
+
+Pijul records patches, not snapshots. Define what identifies a verified state, and whether applying patches in either order gives the same files. It is not Git-compatible, so time any export.
+
+## C3 GitButler
+
+[Install](https://docs.gitbutler.com/cli-guides/installation) · executable `but`
+
+Parallel branches can share one working directory, which the contract's isolated workspaces do not allow. Test a mode that isolates workers, or document the gap. The licence is source-available.
+
+## C4 Sapling
+
+[Install](https://sapling-scm.com/docs/introduction/installation) · executable `sl`
+
+Start with Git-compatible mode. The server and virtual filesystem are not publicly supported, so say what your result does and does not cover. Check that `sl` on your machine is Sapling.
+
+## C5 Oak
+
+[Install](https://oak.space/) · executable `oak`
+
+Merges are decided by a server. Establish whether you can run one locally, what it does on a raced merge, and whether a squash preserves enough to credit each task. Do not load-test the hosted service.
+
+## C6 Matched comparison
+
+After an adapter passes, run it and Git with the same options. This only works once your engine is registered, so it is shown for Git:
 
 ```sh
-for engine in git jj; do
-  python3 queue_run.py --engine "$engine" --modes pooled --policies batched_queue \
-    --batch 4 --workers 10 --rounds 2 --rate 120 --delay 0 --seed 1 \
-    --verify-slots 4 --retries 6 > "first-$engine.jsonl"
-done
+python3 queue_run.py --engine git --policies batched_queue --batch 4 --workers 10 --rounds 2 --rate 120 --delay 0 --seed 1 --verify-slots 4 --retries 6
 ```
 
-Both should preserve 20 independent tasks. Confirm final content equivalence through the adapter tests before comparing timings. Then try 50 workers × 4 rounds at 120 and 250 requests/s where supported. Separately run the 40-task semantic case with ten workers, four rounds, 120/s, 50 ms delay and 12 incompatible pairs. Use the [same conflict settings](../PROTOCOL.md#batch-1812-follow-up-experiments) on both engines with cap four. Rotate order and preserve seeds.
+Both should preserve all 20 independent tasks. Confirm the final contents match before comparing times. Then try larger loads and the [conflict settings](../PROTOCOL.md#conflict-and-load-follow-up). Greedy packing uses Git commands, so compare FIFO on both sides.
 
-**Done when** a second contributor can compare landed requirements, setup, disk use, latency, failures and export cost under equal budgets. Keep unsupported modes visible. Greedy packing currently depends on Git commands, so use FIFO on both sides. The archived audit matrices enforce fixed designs. Keep new comparisons separate and include the checks used to validate their rows.
+**Done when** another contributor can compare landed tasks, setup, disk use, latency, failures and export cost under equal budgets.

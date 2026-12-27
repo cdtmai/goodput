@@ -29,4 +29,4 @@ Report required outcomes separately. Add relevant latencies with units and sampl
 
 What does this result rule out? What else could explain it? Which host limits or missing cases matter? Include a contrary result if one occurred. State who reproduced the result, or mark independent replication pending. Link the task waiting on this work.
 
-For a publication-sized comparison, follow the [protocol](PROTOCOL.md). For a first contribution, a single documented failure is enough to open the conversation.
+For a publication-sized comparison, follow the [protocol](../../PROTOCOL.md). For a first contribution, a single documented failure is enough to open the conversation.

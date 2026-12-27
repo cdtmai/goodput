@@ -1,6 +1,6 @@
 # Goodput protocol · Pilot
 
-New here? Start with the [two-edit walkthrough](README.md#try-it-locally). For existing evidence, use the [index](results/README.md). For an experiment you want to run, read the [landing rule](#shared-landing-rule) and [proposed controls](#next-controls-for-the-sprint). Historical sections describe different runners. The first burst experiment uses bench.py. Later queue experiments use queue_run.py.
+New here? Start with the [two-edit example](START.md#2-see-a-failure-that-git-does-not-5-minutes). For existing evidence, use the [index](results/README.md). For an experiment you want to run, read the [landing rule](#shared-landing-rule) and [proposed controls](#next-controls-for-the-sprint). Historical sections describe different runners. The first burst experiment uses bench.py. Later queue experiments use queue_run.py.
 
 ## Two separate outputs
 
@@ -48,7 +48,7 @@ For a Jujutsu adapter, record version, workspace mode, storage backend and expor
 - bench.py retains its original fixed task order and allows setup to overlap edits. Use --serial-control for the locked setup comparison. The 72 archived observations predate the stronger post-commit checks. Do not pool their timings with this version.
 - queue_run.py separates setup and active time. The cold mode creates worktrees concurrently, pooled creates them serially before timing the active phase, clone makes separate full clones and reflink requests a strict filesystem copy. All four reuse slots across rounds. Unsupported CoW attempts are excluded. A pool still has a startup cost. Compare inclusive rates with inclusive rates.
 - Under the default policy each slot refreshes from the last published revision, commits a seeded edit, joins a FIFO queue and waits for the decision. The integrator optionally delays verification in seconds. A text conflict can cause up to --retries fresh attempts per task. Semantic failures are blocked. No automatic semantic repair occurs.
-- Queue waiting is submission to service start. Staleness counts accepted changes since the worker's snapshot. Drain is the time from last submission until last decision. Batch 7430 reports total outstanding tasks, including those in service. Attempts per task includes rejected attempts. Land p99 covers successfully completed tasks only. Decision p99 includes failures. This closed loop cannot establish open-loop overload.
+- Queue waiting is submission to service start. Staleness counts accepted changes since the worker's snapshot. Drain is the time from last submission until last decision. The policy experiment reports total outstanding tasks, including those in service. Attempts per task includes rejected attempts. Land p99 covers successfully completed tasks only. Decision p99 includes failures. This closed loop cannot establish open-loop overload.
 - Storage at setup is the increase in inode-deduplicated allocated blocks divided by original repository allocation, before unique edits exist. Metadata, files and selected cache directories are separate. This is a fleet ratio. Divide by N for per-slot overhead. There are no real builds in the fixtures. Reflink sharing requires filesystem-level evidence before making physical savings claims.
 
 ## Follow-up design, outside the smoke runner
@@ -59,7 +59,7 @@ For a Jujutsu adapter, record version, workspace mode, storage backend and expor
 - Scale to 500 or 1,000 only after checking capacity on controlled infrastructure. Compare small and large fixtures separately. A ten-gigabyte full copy per worker may exceed the machine before the VCS reaches a limit. Never load-test third-party services without authorisation.
 - Replay captured task sequences only after sanitisation. Keep live coding runs in a separate series with fixed model, harness, tool limits and spend. Confirm important results on another host and repository before choosing a product.
 
-## Batch 7430: policy experiment
+## Policy experiment
 
 All three entry points use the [shared backend](ADAPTER.md). Git is the only backend currently implemented. The integration checkout stays detached so a conditional update of refs/heads/main can publish only the exact tested tree against its tested parent. A worker's local commit is a proposal. The runner records an accepted publication, then audits the final tree and all credited requirements. The observed status of a failed or unverified run is separate from its rate.
 
@@ -92,7 +92,7 @@ python3 compare.py --summary zero.jsonl
 
 Run files separately. The historical report.py script accepts only bench.py rows. Do not mix versions. The new experiment uses a fixed-rate stream, three seeds and a rotating order. Repeat on other machines with longer windows and additional service costs before generalising.
 
-## Batch 1812 follow-up experiments
+## Conflict and load follow-up
 
 Run each suite on its own. The archived trials used seed 1. Change the seed for a new task order. The audit checks the design, event counts, accepted trees and verification records. It cannot independently reconstruct the discarded repositories.
 
@@ -107,7 +107,7 @@ python3 audit.py conflicts conflicts-new.jsonl
 
 Both suites use ten reusable worktrees, four available verifier slots and six retries. Each cell runs once in fixed order. Repeat with counterbalanced order on another host before drawing comparative conclusions.
 
-**Load.** Offer 200 independent tasks at 30, 60, 120 and 250/s with zero added delay. All checks still read files, and verification grows with the number of credited tasks. Optimistic retries draw a seeded uniform wait from zero to min(1,000 ms, 5 ms × 2^(failed attempt − 1)). To isolate backoff, repeat the same cell with 0 and 5 ms. Comparing directly with 7430 changes several factors at once.
+**Load.** Offer 200 independent tasks at 30, 60, 120 and 250/s with zero added delay. All checks still read files, and verification grows with the number of credited tasks. Optimistic retries draw a seeded uniform wait from zero to min(1,000 ms, 5 ms × 2^(failed attempt − 1)). To isolate backoff, repeat the same cell with 0 and 5 ms. Comparing directly with the policy experiment changes several factors at once.
 
 ```sh
 python3 queue_run.py --workers 10 --rounds 20 --rate 120 --delay 0 --retries 6 --policies optimistic_rebase --backoff-ms 5
@@ -124,7 +124,7 @@ python3 queue_run.py --workers 10 --rounds 4 --rate 120 --delay .05 --retries 6 
 
 The assemblies array includes recursive attempts. text_rejects counts all failed assemblies, text_splits counts the multi-edit subset and semantic_splits counts failed multi-edit checks. One pair can trigger multiple splits. checks includes singletons. The final audit is timed separately from candidate checks within the active window. Compare policies within each workload because their attainable counts differ.
 
-## Batch 1014 · Admission, packing and order
+## Admission, packing and order
 
 Run the three scripts sequentially. review.py reads the archived files. Use audit.py on fresh files to check the design and ledger. The packing experiment requires Git with merge-tree --write-tree and --merge-base support. We used Git 2.56.1.
 
@@ -181,11 +181,11 @@ done
 echo "$out"
 ```
 
-Check valid, verified, stale_rejections, checks_per_landing, active_tasks_s and land_p99_s alongside the per-check verifier_wait_ms values. Keep failures visible. A semaphore permits concurrency but cannot supply additional cores. Summed verifier_s is elapsed time across checks. Measure CPU separately if available. Use the [trace review](REVIEW.md) for the existing four-slot comparison. The archived pools matrix has a fixed design, so audit.py pools cannot validate these new standalone rows.
+Check valid, verified, stale_rejections, checks_per_landing, active_tasks_s and land_p99_s alongside the per-check verifier_wait_ms values. Keep failures visible. A semaphore permits concurrency but cannot supply additional cores. Summed verifier_s is elapsed time across checks. Measure CPU separately if available. Use the [trace review](docs/pilot/REVIEW.md) for the existing four-slot comparison. The archived pools matrix has a fixed design, so audit.py pools cannot validate these new standalone rows.
 
 ### Probe the prospective tree
 
-Keep 1014's main-based probe as a control. The following is proposed work. For each ready edit, try a textual merge onto the current accepted batch prefix. Run the targeted check on the resulting tree, including the edit. Advance the prefix only if it passes. Preserve the previous prefix on failure. Defer and independently retest on a fresh parent before classifying a rejection. Never publish a partial test result. Require the same full verification and conditional update of the precise tree on every path.
+Keep the main-based probe as a control. The following is proposed work. For each ready edit, try a textual merge onto the current accepted batch prefix. Run the targeted check on the resulting tree, including the edit. Advance the prefix only if it passes. Preserve the previous prefix on failure. Defer and independently retest on a fresh parent before classifying a rejection. Never publish a partial test result. Require the same full verification and conditional update of the precise tree on every path.
 
 Compare both probes with identical targets and dependency information. Include a missing edge, a harmless shared dependency and an interaction beyond the chosen tests. Record whether each candidate would pass the full suite against the same prefix. Count false rejections, missed failures, repeated work and materialisation time. Report audit-only counterfactual costs separately from workflow timing.
 
