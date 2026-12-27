@@ -1,13 +1,15 @@
 *Goodput · 28 December to 10 January*
 
-When ten agents become a hundred, what breaks first? And how much working software still reaches main?
+We tried creating 50 Git worktrees at once on a small local repo. In 6 of 30 runs, setup failed before anyone edited a file. Creating them one at a time worked in all 30 runs.
 
-We’re putting together a small team of 2–4 people for two weeks. There’s already a local Git runner. Three tasks are open.
+What happens once the workspaces are ready and changes start queuing up?
 
-*A · Workloads* Bring an anonymised example of something that went wrong and turn it into a repeatable test.
-*B · Git* Compare clones and worktrees. Find the smallest setup that reproduces a failure and measure its cost.
-*C · Alternatives* Run the same edits through Jujutsu and check the result against the same tests.
+We’re putting together a team of 2–4 people for two weeks.
 
-Reply with A, B or C, what you can deliver and how much time you have. An example from your own work is welcome even if you can’t join the sprint.
+*A · Workloads* Bring an anonymised incident and turn it into a repeatable test.
+*B · Git* Reproduce the setup failure and measure how long changes wait when workers reuse workspaces.
+*C · Alternatives* Plug Jujutsu (jj) into the same runner. Count changes only when they pass the same tests on main.
 
-First check on 30 December. We’ll show the evidence on 3 January and decide what to build, if anything, on 10 January. Both Sunday calls start at 17:00 GMT.
+Reply with A, B or C, what you can take on and your availability. A single example from your own work is welcome too.
+
+First check on 30 December. We’ll review results on 3 January and decide what to build, if anything, on 10 January. Both Sunday calls start at 17:00 GMT.

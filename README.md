@@ -4,21 +4,27 @@ CDTM Applied AI Lab · Concurrent version control and software delivery
 
 **Where does version control break as writers multiply? How much working software survives integration?** We run the same edits through different setups to answer both questions. We have no commitment to replace Git.
 
+## First finding
+
+In a 50-file test, 6 of 30 attempts to create 50 worktrees concurrently failed before any edit. Serial creation had 0 failures in 30 trials. A smaller fixture passed both ways. [Read the evidence, limitations and commands](FINDINGS.md).
+
 ## Run a first comparison
 
 Use Python 3.10+, Git and a Linux or macOS development machine. The runner creates local temporary repositories. No model, credentials or network required.
 
 ```sh
 python3 -m unittest -v
+python3 setup_probe.py --workers 10 --matched > setup.jsonl
+python3 queue_run.py --modes cold pooled clone > queue.jsonl
 python3 bench.py --workers 2 10 > smoke.jsonl
 python3 report.py smoke.jsonl
 # Optional, with matplotlib installed
 python3 report.py smoke.jsonl --plot curves.png
 ```
 
-Each JSON line is one burst. Start with independent edits. Then compare hot files and linked changes. Read the failure records even when the successful runs look fast.
+Use report.py only with bench.py output. The setup and queue commands emit separate JSONL formats. Start with independent edits. Then compare hot files and linked changes. Read the failure records even when the successful runs look fast.
 
-**What runs today:** full local clones and linked worktrees, seeded edits, serial pre-merge verification, timings, disk estimates, matched comparisons and optional plots. See the [smoke check](SMOKE.md). These tiny synthetic fixtures expose mechanisms. They cannot establish production capacity, sustained arrival rates or live-agent productivity.
+**What runs today:** full local clones and linked worktrees, seeded edits, serial pre-merge verification, timings, disk estimates, matched comparisons and optional plots. See the [original smoke check](SMOKE.md) and the [provisioning and queue experiments](FINDINGS.md). These tiny synthetic fixtures expose mechanisms. They cannot establish production capacity, sustained arrival rates or live-agent productivity.
 
 **What comes next:** a real workload description, a second version-control adapter and controlled comparisons of assignment and verification policies. [Protocol](PROTOCOL.md) · [Two-week tasks](SPRINT.md) · [Prior work](SOURCES.md)
 

@@ -77,6 +77,17 @@ def verify(repo, expected):
     return "ok"
 
 
+def confirm_main(repo, tree, expected):
+    """Accept only the exact tested tree at the canonical branch tip."""
+    rev = git(repo, "rev-parse", "refs/heads/main").stdout.strip()
+    if (git(repo, "rev-parse", "HEAD").stdout.strip() != rev or
+            git(repo, "rev-parse", rev+"^{tree}").stdout.strip() != tree or
+            git(repo, "status", "--porcelain").stdout or
+            verify(repo, expected) != "ok"):
+        raise RuntimeError("unverified main")
+    return rev
+
+
 def quantile(values, q):
     return sorted(values)[math.ceil(q * len(values))-1]
 
@@ -136,7 +147,10 @@ def run(mode, kind, n, seed=1):
             else:
                 status = verify(main, landed + [patches[i]])
             if status == "ok":
+                tree = git(main,"write-tree").stdout.strip()
                 git(main, "commit", "-qm", f"land-{i}")
+                event["main"] = confirm_main(main, tree, landed + [patches[i]])
+                event["tree"] = tree
                 landed.append(patches[i])
             else:
                 git(main, "reset", "--hard", "-q", "HEAD")

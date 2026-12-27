@@ -34,6 +34,21 @@ This optional sweep is 54 bursts. Alternate the order of the two setups by seed.
 
 **When priorities differ:** first remove choices that fail correctness or real operating limits. Then compare the remaining choices against a declared user need, such as minimum disk for a required delivery rate. If stakeholders want weighted preferences, publish them separately as a sensitivity analysis. Never use them to hide a failure or declare a universal winner.
 
+## Shared landing rule
+
+After the candidate passes the fixture checks, record its tree ID. The single integrator commits it, reads the canonical main tip, checks that HEAD and the tested tree match that tip, checks for a clean workspace and repeats verification on the committed state. Only then record a landing timestamp. The final check must preserve credited requirements. A deferred conflict, local commit, export or accepted submission alone earns nothing.
+
+For a Jujutsu adapter, record version, workspace mode, storage backend and export path separately. Materialise the main bookmark at the verified revision and compare its file contents with the same oracle. Run independent, linked, unresolved-conflict and wrong-tree controls before comparing. The current Git check uses an internal fixture function, not an external command. Both implementations must run identical checks. Exclude unresolved conflicts and time the export if canonical main is on Git.
+
+## Provisioning and repeated tasks
+
+- setup_probe.py isolates creation. In serial mode one thread at a time may run worktree add. With --edits the semaphore releases before the edit. This is process-local admission, not a cross-process lock.
+- bench.py retains its original fixed task order and allows setup to overlap edits. Use --serial-control for the locked setup comparison. The 72 archived observations predate the stronger post-commit checks. Do not pool their timings with this version.
+- queue_run.py separates setup and active time. The cold mode creates worktrees concurrently, pooled creates them serially before timing the active phase, clone makes separate full clones and reflink requests a strict filesystem copy. All four reuse slots across rounds. Unsupported CoW attempts are excluded. A pool still has a startup cost. Compare inclusive rates with inclusive rates.
+- Each slot refreshes from the last published revision, commits a seeded edit, joins a FIFO queue and waits for the decision. The integrator optionally delays verification in seconds. A text conflict can cause up to --retries fresh attempts per task. Semantic failures are blocked. No automatic semantic repair occurs.
+- Queue waiting is submission to service start. Staleness counts accepted changes since the worker's snapshot. Drain is the time from last submission until last decision. Peak waiting excludes the task in service. Attempts per task includes rejected attempts. Land p99 covers successful attempts only. Decision p99 includes failures. This closed loop cannot establish open-loop overload.
+- Storage at setup is the increase in inode-deduplicated allocated blocks divided by original repository allocation, before unique edits exist. Metadata, files and selected cache directories are separate. This is a fleet ratio. Divide by N for per-slot overhead. There are no real builds in the fixtures. Reflink sharing requires filesystem-level evidence before making physical savings claims.
+
 ## Follow-up design, outside the smoke runner
 
 - A challenger must reproduce the fixture, isolated snapshot, operation log and final-state tests. Record backend, unresolved changes and integration semantics. A stored conflict is unfinished work. Compare tool and policy separately.

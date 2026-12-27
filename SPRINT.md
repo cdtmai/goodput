@@ -1,6 +1,6 @@
 # 28 December to 10 January · One team, three tasks
 
-Two or three core builders can do the sprint. A fourth can reproduce a result. No one has been assigned. Claim A, B or C with your availability and first deliverable. With two people, finish A and B first, then pair on C.
+Two or three core builders can do the sprint. A fourth can reproduce a result. No one has been assigned. Claim A, B or C with your availability and first deliverable. With two people, finish A and B first, then pair on C. With three, C can prepare an adapter immediately. Publish no cross-system numbers until it passes the shared landing checks in [the protocol](PROTOCOL.md).
 
 | Task | First contribution | Done when |
 | --- | --- | --- |
@@ -16,11 +16,15 @@ Three leads to investigate are disk growth during local builds, competing submis
 
 ## Day 3 · Wednesday 30 December
 
-Run the independent workload at 10 workers. Step up to 50 and then 100 only within host limits. Compare full clones and worktrees. If a failure appears, reduce it to the smallest case and compare serial workspace creation with concurrent creation. A failed setup is a finding to isolate. A clean local run says nothing about remote locks or terabyte-scale build artifacts.
+Use the [local observations](FINDINGS.md) as a starting point. A brings two anonymised cases or labels synthetic stand-ins. B repeats the setup-only and overlapping controls on another host. Run the independent workload at 10 workers. Step up to 50 and then 100 only within host limits. Compare full clones and worktrees. If a failure appears, reduce it to the smallest case and compare serial workspace creation with concurrent creation. A failed setup is a finding to isolate. A clean local run says nothing about remote locks or terabyte-scale build artifacts.
+
+## Friday 1 January · Asynchronous
+
+Use queue_run.py to separate setup time, worker refresh, queue wait and final drain. Compare the same fixture with and without artificial delay. Record successful landings separately from blocked edits. C demonstrates that an unresolved change cannot earn credit.
 
 ## Sunday 3 January · 17:00 GMT
 
-Five minutes per task. Show a trace, an anonymised scenario and a comparison or incompatibility. Use the remaining time to decide which failure warrants replication. Choose one challenger first. Add another only if the first uses equivalent verification and the integration loop is stable.
+Five minutes per task. Review pooled runs and the Jujutsu equivalence check. If the check fails, show the mismatch and withhold rankings. Show a trace, an anonymised scenario and a comparison or incompatibility. Use the remaining time to decide which failure warrants replication. Choose one challenger first. Add another only if the first uses equivalent verification and the integration loop is stable.
 
 ## Week two · 4–10 January
 

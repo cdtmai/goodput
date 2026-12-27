@@ -31,3 +31,33 @@ class Smoke(unittest.TestCase):
     def test_limits(self):
         with self.assertRaises(ValueError):
             run("clone","linked",3)
+
+
+class QueueChecks(unittest.TestCase):
+    def test_reuse(self):
+        from queue_run import replay
+        r = replay("pooled", 2, 3, .01)
+        self.assertTrue(r["valid"])
+        self.assertEqual(r["verified"], 6)
+        self.assertEqual(len({e["main"] for e in r["events"]}),6)
+        self.assertTrue(all(e["end_s"]>=e["begin_s"]>=e["submit_s"] for e in r["events"]))
+        self.assertGreaterEqual(r["setup_amplification"],0)
+
+    def test_clone_sync(self):
+        from queue_run import replay
+        self.assertEqual(replay("clone",2,2,0)["verified"],4)
+
+    def test_wrong_tree(self):
+        from bench import git, confirm_main
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as repo:
+            git(repo,"init","-q","-b","main")
+            git(repo,"commit","-qm","base","--allow-empty")
+            with self.assertRaises(RuntimeError):
+                confirm_main(repo,"mismatched",[])
+
+    def test_semantic(self):
+        from queue_run import replay
+        r = replay("pooled", 2, 2, 0, "linked")
+        self.assertEqual(r["verified"],2)
+        self.assertEqual(sum(e["status"]=="semantic" for e in r["events"]),2)
