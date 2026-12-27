@@ -1,6 +1,6 @@
 # B2 · Worktree setup on macOS · 02fe
 
-**Task and question.** Does the [concurrent worktree failure](../FINDINGS.md) also occur on macOS? ([B2](../teams/B.md#b2-isolate-the-setup-failure))
+**Task and question.** Does the [concurrent worktree failure](../docs/pilot/FINDINGS.md) also occur on macOS? ([B2](../teams/B.md#b2-isolate-the-setup-failure))
 
 **Observation.** Yes. With 50 workers, 18 of 30 concurrent trials had at least one failed `git worktree add`. The 30 one-at-a-time trials had none.
 
