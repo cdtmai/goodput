@@ -129,3 +129,32 @@ class SweepTests(unittest.TestCase):
                      dict(kind="hot",conflict_mode="textual"),dict(backoff_ms=-1)):
             with self.assertRaises(ValueError):
                 replay("pooled",2,1,0,**opts)
+
+class AdmissionAndPacking(unittest.TestCase):
+    def test_evidence(self):
+        from review import rows
+        for name, n in (("fanout",2),("strategies",33),("pools",12)):
+            self.assertEqual(len(rows(name)),n)
+
+    def test_unsupported_packing(self):
+        from queue_run import replay
+        with self.assertRaises(ValueError):
+            replay("clone",2,1,0,policy="batched_queue",greedy=True)
+        with self.assertRaises(ValueError):
+            replay("pooled",2,1,0,disjoint=True)
+
+    def test_smoke_against_published_parent(self):
+        from queue_run import replay
+        for seed in (1,5):
+            r = replay("pooled",1,2,0,kind="linked",seed=seed,
+                       policy="batched_queue",greedy=True,disjoint=True,smoke_ms=2)
+            self.assertEqual([e["status"] for e in r["events"]],["ok","smoke_reject"])
+            self.assertEqual(len(r["checks"]),1)
+
+    def test_repack(self):
+        from queue_run import replay
+        r = replay("pooled",4,3,.01,policy="batched_queue",greedy=True,
+                   conflict_mode="textual",conflict_rate=.5,retries=6)
+        self.assertEqual(r["verified"],12)
+        self.assertEqual(r["text_splits"],0)
+        self.assertEqual(len(r["probes"]),len(r["events"]))

@@ -4,6 +4,10 @@ CDTM Applied AI Lab · Concurrent version control and software delivery
 
 **Where does version control break as writers multiply? How much working software survives integration?** We run the same edits through different setups to answer both questions. We have no commitment to replace Git.
 
+## Latest experiment · 1014
+
+[Can a cheap check prevent a failed batch?](PACKING.md) On a synthetic unit mismatch, separating dependent edits and checking against current main reduced median full checks from 45 to eight. All 28 compatible tasks landed. The same study compares 10 and 50 workspaces and shows why arrival order can change the number of surviving edits. Run `python3 review.py` to regenerate the tables.
+
 ## When does batching help?
 
 With 12 incompatible pairs among 40 tasks, batches of up to eight fell behind serial integration. Batches of up to four still narrowly led. All three landed the same 28 compatible edits. [Read the load and conflict results](SWEEPS.md) before choosing a default.

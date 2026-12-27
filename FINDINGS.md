@@ -4,6 +4,10 @@
 
 **Concurrent worktree creation alone reproduced the error.** No agent, application edit, merge queue or remote server was needed. This is a local provisioning result. It gives no upper limit on the number of active coding agents.
 
+## Latest experiment · 1014
+
+[Can a cheap check prevent a failed batch?](PACKING.md) On a synthetic unit mismatch, separating dependent edits and checking against current main reduced median full checks from 45 to eight. All 28 compatible tasks landed. The same study compares 10 and 50 workspaces and shows why arrival order can change the number of surviving edits. Run `python3 review.py` to regenerate the tables.
+
 ## Integration after setup
 
 In [7430](POLICIES.md), adding 50 ms per check yielded 13.52 verified independent edits/s with serial integration and 26.73/s with batching. Optimistic retries had a median of 16 landings out of 24 and 5.31 checks per landing. These are separate medians over three short trials.

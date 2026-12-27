@@ -37,7 +37,7 @@ On 10 January at 17:00 GMT, bring one figure, the command that produced it, nega
 | Track | Files | 30 December | 1–3 January |
 | --- | --- | --- | --- |
 | A · Workloads | workload.py and SOURCES.md | Collect two to four anonymised reports. Record overlap, CI duration, build footprint and an operator limit. | Replay two cases. Show the symptom, a passing control and what the synthetic data misses. |
-| B · Git | setup_probe.py, queue_run.py and sweep.py | Reduce the commondir case to a CLI example. Trace it on a suitable host, or report what remains unknown. | Repeat [the sweeps](SWEEPS.md) with more seeds, vary backoff alone and compare FIFO splitting with deferring conflicting candidates before verification. |
+| B · Git | setup_probe.py, queue_run.py and sweep.py | Reduce the commondir case to a CLI example. Trace it on a suitable host, or report what remains unknown. | Repeat [the sweeps](SWEEPS.md) with more seeds, vary backoff alone and replicate the greedy packing comparison. |
 | C · Jujutsu | New adapter module, vcs.py registration and adapter tests | Record Git-backed storage and export path. Run the [contract](ADAPTER.md). | If equivalent, compare against pooled Git with identical policy, load and fixture at zero and 50 ms added delay. Include export time and failures. |
 
 ### Decision on 10 January
@@ -45,3 +45,9 @@ On 10 January at 17:00 GMT, bring one figure, the command that produced it, nega
 First check whether a fixed setup meets the incident's limits. Test pooled workspaces, bounded admission and conflict-aware batching one change at a time. For independent build targets, also test separate queues with a combined final check. Consider a controller only if different settings win on different phases of the same trace and switching beats the best fixed setup after switching costs.
 
 Before building, check Mergify, Trunk Merge, Graphite and Aviator against the unmet need. Record current documentation, plan restrictions and whether we could reproduce the behaviour. A feature claim alone earns no performance credit. If a configuration already solves the case, publish the recipe.
+
+## Update after [batch 1014](PACKING.md)
+
+- **30 December.** Confirm owners. A brings a real dependency failure and its test. B checks the setup trace and repeats the pool comparison, separating admission, queue and verifier waits. C demonstrates the shared publication tests. Keep missing observations visible.
+- **3 January, 17:00 GMT.** A rotates order on an asymmetric incident. B compares fixed batches of four and eight with greedy packing and a measured targeted test. Audit early rejections independently. C uses 50 workspaces where supported, 120 and 250 requests/s without added delay and the 50 ms conflict workload. Report incompatible capabilities explicitly.
+- **10 January, 17:00 GMT.** Compare a backend change, an integration change and workspace management against the same incident constraints. Prioritise a change only if it meets a real requirement that the best existing configuration misses. Keep repair traffic separate. Consider prediction only after measuring the errors left by deterministic checks.

@@ -121,3 +121,39 @@ python3 queue_run.py --workers 10 --rounds 4 --rate 120 --delay .05 --retries 6 
 ```
 
 The assemblies array includes recursive attempts. text_rejects counts all failed assemblies, text_splits counts the multi-edit subset and semantic_splits counts failed multi-edit checks. One pair can trigger multiple splits. checks includes singletons. The final audit is timed separately from candidate checks within the active window. Compare policies within each workload because their attainable counts differ.
+
+## Batch 1014 · Admission, packing and order
+
+Run the three scripts sequentially. Review.py reads the archived files. Use audit.py on fresh files to check the design and ledger. The packing experiment requires Git with merge-tree --write-tree and --merge-base support. We used Git 2.56.1.
+
+```sh
+python3 review.py
+python3 pools.py > pools-new.jsonl
+python3 audit.py pools pools-new.jsonl
+python3 strategies.py > strategies-new.jsonl
+python3 audit.py strategies strategies-new.jsonl
+python3 fanout.py > fanout-new.jsonl
+python3 audit.py fanout fanout-new.jsonl
+```
+
+### Where the time goes
+
+The input queue feeds W workers. Each holds one worktree from first dispatch through retries, including backoff. Pool size and worker count vary together. More outstanding tasks than slots means some have yet to start. Each run has four verifier slots. The optimistic policy overlaps verification but the harness lock serialises publication bookkeeping and the conditional Git update.
+
+- pool_wait_ms measures actual release to first worker start, including dispatch overhead. Retries record null. Pool p99 includes all offers.
+- queue_wait_ms measures submission to first integration service for each attempt, including any deferral before probing. Optimistic workers bypass this queue and record null. This excludes assembly, verification and publication.
+- verifier_wait_ms measures time waiting for a verifier slot on each full check. land_p99_s covers all stages from release to successful publication including retries. Percentiles describe different populations and cannot be added.
+
+### What packing changes
+
+The default FIFO baseline recursively splits a rejected group. With --greedy, scan ready candidates in order up to the worker limit. Git merge-tree applies each proposal against the growing tip using its original base. A conflict leaves the accepted prefix intact. Continue scanning, publish the checked group, then let conflicting workers refresh under the same retry budget. Candidates beyond the cap retain priority next time. There is no wait to fill a group.
+
+Each accepted probe creates an intermediate commit with the current canonical parent. The resulting tree is materialised and verified before conditional publication. Probes incur process and object-store costs. This compares complete implementations, including different Git commands. A clean assembly that fails verification still triggers FIFO bisection. Greedy mode is specific to pooled Git. Compare other backends first on the common FIFO policy.
+
+With --disjoint, a producer and reader share a declared unit key. Only one per key enters a group. With --smoke-ms 2, each probe incurs a 2 ms wait and checks the counterpart's marker on **current main**. It can reject a known mismatch before full verification. It cannot see another candidate in the same group. The two options can be combined. All accepted groups still require the full check. Record smoke rejections separately from full checks. The fixture supplies perfect dependency names and a hand-written invariant. A real extractor would need to prove coverage and avoid rejecting valid work.
+
+### Limits of static replay
+
+The fanout control uses a single worker to enforce order. One producer and five callers form a star. With immutable intentions the largest compatible subset contains five callers. The runner accepts the first safe proposal and never rolls it back. The paired workload has disjoint edges, so either endpoint can win without changing the safe count.
+
+A separate repair experiment should return test feedback to an agent, preserve the original task ID and requirements, and enqueue each revised attempt as additional demand. Report original tasks delivered, repair attempts, added load, cost and wall time under a fixed deadline. A repaired task earns credit once. The direction of the effect on backlog remains open.

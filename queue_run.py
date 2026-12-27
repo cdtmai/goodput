@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter as clock, sleep
 
+from packing import domain, incompatible, extend
 from vcs import backend, BACKENDS
 from workload import fixture, verify, quantile
 
@@ -36,9 +37,16 @@ def storage(root):
 
 def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
            policy="serial_queue",batch=4,rate=0.,engine="git",verify_slots=4,
-           conflict_mode="none", conflict_rate=0., backoff_ms=0.):
+           conflict_mode="none", conflict_rate=0., backoff_ms=0.,
+           greedy=False, disjoint=False, smoke_ms=0.):
+    if not 0<=smoke_ms<=1000 or ((disjoint or smoke_ms) and not greedy):
+        raise ValueError("smoke and disjoint require greedy packing")
+    if greedy and kind in ("producer_first","readers_first"):
+        raise ValueError("fanout is a static order control")
+    if greedy and (engine!="git" or mode!="pooled" or policy!="batched_queue"):
+        raise ValueError("greedy requires pooled Git batched_queue")
     n = workers
-    if (not 0<=backoff_ms<=1000 or mode not in MODES or policy not in POLICIES or kind not in ("independent","hot","linked")
+    if (not 0<=backoff_ms<=1000 or mode not in MODES or policy not in POLICIES or kind not in ("independent","hot","linked","producer_first","readers_first")
             or not 1<=n<=100 or not 1<=rounds<=20 or not 0<=delay<=10
             or not 0<=retries<=100 or not 1<=batch<=100 or not 1<=verify_slots<=100
             or not (rate==0 or .1<=rate<=10000)):
@@ -64,7 +72,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
         verifier = threading.Semaphore(verify_slots)
         ready = threading.Barrier(n,timeout=60)
         checks, events, schedule = [], [], []
-        assemblies = []
+        assemblies, probes, deferred = [], [], []
         optimistic = policy=="optimistic_rebase"
         start = clock()
 
@@ -85,6 +93,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
             old,_,prior = snap
             ids = tuple(e["task"] for e in group)
             tree = v.tree(ws)
+            requested = now()
             with verifier:
                 begin = now()
                 sleep(delay)
@@ -101,7 +110,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                     else:
                         status = "stale_main"
                 checks.append(dict(ids=ids,status=status,begin_s=begin,end_s=end,
-                                   expected_main=old,tree=tree))
+                                   verifier_wait_ms=1000*(begin-requested),expected_main=old,tree=tree))
             return status
 
         def finish(group,status):
@@ -132,6 +141,49 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                 integrate(group[mid:])
             else:
                 finish(group,status)
+
+        def pack(candidates):
+            snap = state[0]
+            parent = tip = snap[0]
+            group, seen, conflicts = [], set(), []
+            for e in candidates:
+                name = tasks[e["task"]][0]
+                if len(group)==batch or (disjoint and domain(name) in seen):
+                    deferred.append(e)
+                    continue
+                e.update(begin_s=now(),stale_by=len(snap[2])-e["generation"])
+                record = dict(task=e["task"],attempt=e["attempt"],parent=parent,
+                              begin_s=e["begin_s"])
+                probes.append(record)
+                if smoke_ms:
+                    sleep(smoke_ms/1000)
+                    if incompatible(v,parent,name):
+                        record.update(status="smoke_reject",end_s=now())
+                        finish([e],"smoke_reject")
+                        continue
+                new = extend(v,parent,tip,e)
+                if new is None:
+                    record.update(status="text_conflict",end_s=now())
+                    conflicts.append(e)
+                    continue
+                record.update(status="admit",end_s=now())
+                tip = new
+                group.append(e)
+                seen.add(domain(name))
+            if group:
+                v.refresh(v.main,tip)
+                assemblies.append(dict(ids=[e["task"] for e in group],clean=True))
+                status = validate(v.main,tip,snap,group)
+                if status=="semantic" and len(group)>1:
+                    mid = len(group)//2
+                    integrate(group[:mid])
+                    integrate(group[mid:])
+                elif status=="stale_main":
+                    raise RuntimeError("unexpected external writer")
+                else:
+                    finish(group,status)
+            # Hold conflicting writers until the compatible group has published.
+            finish(conflicts,"text_conflict")
 
         def worker(i):
             ws = slots[i]
@@ -194,13 +246,16 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                 jobs.append(pool.submit(offer))
             try:
                 done = 0
-                while done<n:
-                    e = pending.get()
+                while done<n or deferred:
+                    e = deferred.pop(0) if deferred else pending.get()
                     if e is None:
                         done += 1
                         continue
                     group = [e]
-                    while policy=="batched_queue" and len(group)<batch:
+                    if greedy:
+                        group.extend(deferred)
+                        deferred.clear()
+                    while policy=="batched_queue" and len(group)<(n if greedy else batch):
                         try:
                             item = pending.get_nowait()
                         except queue.Empty:
@@ -209,7 +264,10 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                             done += 1
                         else:
                             group.append(item)
-                    integrate(group)
+                    if greedy:
+                        pack(group)
+                    else:
+                        integrate(group)
                 for job in jobs:
                     job.result()
             finally:
@@ -222,6 +280,10 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
             raise RuntimeError("invalid final state")
         elapsed = now()
         waits = [e["begin_s"]-e["submit_s"] for e in events]
+        for e in events:
+            e["pool_wait_ms"] = 1000*(e["start_s"]-e["arrival_s"]) if e["attempt"]==1 else None
+            e["queue_wait_ms"] = None if optimistic else 1000*(e["begin_s"]-e["submit_s"])
+        pool = [e["pool_wait_ms"] for e in events if e["attempt"]==1]
         decisions = [e["end_s"]-e["submit_s"] for e in events]
         ends = [e["end_s"]-e["arrival_s"] for e in events if e["status"]=="ok"]
         last = {e["task"]:e for e in events}
@@ -240,14 +302,16 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                     inclusive_tasks_s=total/(elapsed+setup),base_bytes=sum(before.values()),
                     setup_delta_bytes=extra,setup_amplification=sum(extra.values())/sum(before.values()),
                     final_bytes=storage(root),peak_outstanding=peak,wait_p50_s=quantile(waits,.5),
+                    pool_p99_ms=quantile(pool,.99),
+                    queue_p99_ms=None if optimistic else 1000*quantile(waits,.99),
                     decision_p99_s=quantile(decisions,.99),land_p99_s=quantile(ends,.99) if ends else None,
                     stale_p50=quantile([e["stale_by"] for e in events],.5),
                     drain_s=max(e["end_s"] for e in events)-max(e["arrival_s"] for e in events),
                     checks_per_landing=len(checks)/total if total else None,
                     verifier_s=sum(c["end_s"]-c["begin_s"] for c in checks),
                     stale_rejections=sum(e["status"]=="stale_main" for e in events),
-                    attempts_per_task=len(events)/len(tasks),assemblies=assemblies,
-                    text_rejects=sum(not a["clean"] for a in assemblies),
+                    attempts_per_task=len(events)/len(tasks),assemblies=assemblies,probes=probes,
+                    text_rejects=sum(not a["clean"] for a in assemblies)+sum(p["status"]=="text_conflict" for p in probes),
                     text_splits=sum(not a["clean"] and len(a["ids"])>1 for a in assemblies),
                     semantic_splits=sum(c["status"]=="semantic" and len(c["ids"])>1 for c in checks),
                     checks=checks,events=events)
@@ -261,7 +325,7 @@ if __name__=="__main__":
     p.add_argument("--workers",type=int,default=4)
     p.add_argument("--rounds",type=int,default=3)
     p.add_argument("--delay",type=float,default=.05)
-    p.add_argument("--kind",choices=["independent","hot","linked"],default="independent")
+    p.add_argument("--kind",choices=["independent","hot","linked","producer_first","readers_first"],default="independent")
     p.add_argument("--seed",type=int,default=1)
     p.add_argument("--retries",type=int,default=3)
     p.add_argument("--rate",type=float,default=0)
@@ -270,6 +334,9 @@ if __name__=="__main__":
     p.add_argument("--conflict-mode",choices=["none","textual","semantic"],default="none")
     p.add_argument("--conflict-rate",type=float,default=0.)
     p.add_argument("--backoff-ms",type=float,default=0.)
+    p.add_argument("--greedy",action="store_true")
+    p.add_argument("--disjoint",action="store_true")
+    p.add_argument("--smoke-ms",type=float,default=0.)
     args = vars(p.parse_args())
     modes, policies = args.pop("modes"),args.pop("policies")
     for mode in modes:

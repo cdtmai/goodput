@@ -19,6 +19,12 @@ def fixture(repo, kind, n, seed, conflict_mode="none", conflict_rate=0.):
                 (repo / f"unused{j}").write_text("base\n")
                 patches.extend([(f"registry{j}", f"left{j}"), (f"registry{j}", f"right{j}")])
         patches.extend((f"registry{k}", f"entry{k}") for k in range(2*pairs,n))
+    elif kind in ("producer_first","readers_first"):
+        if n < 3:
+            raise ValueError("fanout needs at least three tasks")
+        patches = [("unit0","ms")] + [(f"caller0_{i}","expects_s") for i in range(n-1)]
+        if kind=="readers_first":
+            patches.append(patches.pop(0))
     elif kind == "linked":
         if n % 2:
             raise ValueError("linked requires an even worker count")
@@ -32,7 +38,8 @@ def fixture(repo, kind, n, seed, conflict_mode="none", conflict_rate=0.):
             patches.append((f"registry{k}", f"entry{j}"))
     for filename, _ in patches:
         (repo / filename).write_text("base\n")
-    rng.shuffle(patches)
+    if kind not in ("producer_first","readers_first"):
+        rng.shuffle(patches)
     return patches
 
 
@@ -45,7 +52,7 @@ def verify(repo, expected):
             return "missing_write"
     for name in rows:
         if name.startswith("caller"):
-            api = (repo / ("unit" + name[6:])).read_text().splitlines()
+            api = (repo / ("unit" + name[6:].split("_")[0])).read_text().splitlines()
             returned = 5000 if "ms" in api else 5
             seconds = returned if "expects_s" in rows[name] else returned / 1000
             if seconds != 5:
