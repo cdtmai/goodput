@@ -6,6 +6,8 @@ CDTM Applied AI Lab · 27 December 2026 · Batch 1014
 
 We ran 47 local Git trials covering 3,732 offered tasks. The runner counted each task once, after verifying its publication on main and auditing the final state. These results describe scripted edits on Linux with Git 2.56.1. No coding agents or hosted services participated.
 
+[Follow-up analysis](REVIEW.md) examines when attempts became stale and how to test the proposed batch tree.
+
 ## Why the combination worked
 
 One edit changes an API from seconds to milliseconds. Another adds a reader that assumes seconds. Each passes against the original code. Put them in the same group and the full test fails.
@@ -57,7 +59,7 @@ Pool wait covers all arrivals. Queue wait covers submitted attempts. Landing tim
 
 ## A safe result can still lose useful work
 
-One API change conflicted with five independent readers. With the API change first, **1 of 6** landed. With the readers first, **5 of 6** landed. Both final states passed. A single worker enforced each order. We held edits fixed and allowed no semantic repair. Future repair runs should count revised attempts as extra load and credit each original requirement once.
+One API change conflicted with five independent readers. With the API change first, **1 of 6** landed. With the readers first, **5 of 6** landed. Both final states passed. This demonstrates order sensitivity. Deciding which outcome is useful requires the operator’s priorities. A single worker enforced each order. We held edits fixed and allowed no semantic repair. Future repair runs should count revised attempts as extra load and credit each original requirement once.
 
 ## Decision for the lab
 

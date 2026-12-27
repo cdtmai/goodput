@@ -4,21 +4,16 @@ CDTM Applied AI Lab · Concurrent version control and software delivery
 
 **Where does version control break as writers multiply? How much working software survives integration?** We run the same edits through different setups to answer both questions. We have no commitment to replace Git.
 
-## Latest experiment · 1014
+## Join the two-week sprint
 
-[Can a cheap check prevent a failed batch?](PACKING.md) On a synthetic unit mismatch, separating dependent edits and checking against current main reduced median full checks from 45 to eight. All 28 compatible tasks landed. The same study compares 10 and 50 workspaces and shows why arrival order can change the number of surviving edits. Run `python3 review.py` to regenerate the tables.
+Start with the [three open tasks](SPRINT.md). The first checkpoint is 30 December. One useful contribution is a pair of changes that passed alone but failed together. [Share an anonymised incident](INCIDENT.md).
 
-## When does batching help?
+## What we know
 
-With 12 incompatible pairs among 40 tasks, batches of up to eight fell behind serial integration. Batches of up to four still narrowly led. All three landed the same 28 compatible edits. [Read the load and conflict results](SWEEPS.md) before choosing a default.
-
-## Integration policy experiment
-
-[Read the comparison](POLICIES.md) of serial verification, optimistic retries and batched publication on the same Git backend. The [adapter contract](ADAPTER.md) is the starting point for contributors adding Jujutsu. [Methods and commands](PROTOCOL.md) explain the arrival model, verification costs and counting rules.
-
-## First finding
-
-In a 50-file test, 6 of 30 attempts to create 50 worktrees concurrently failed before any edit. Serial creation had 0 failures in 30 trials. A smaller fixture passed both ways. [Read the evidence, limitations and commands](FINDINGS.md).
+- [Why did optimistic checks go stale?](REVIEW.md) With 50 workers at 250 requests/s, at least 172 rejected attempts were already stale before asking for a verifier. The effect of adding slots remains open.
+- [Can a cheap check prevent a failed batch?](PACKING.md) Separating known dependencies and checking against main reduced median full checks from 45 to eight on a synthetic unit mismatch. All 28 compatible tasks landed. Run `python3 review.py` to regenerate the 1014 tables.
+- [When does batching help?](SWEEPS.md) Larger batches lost their advantage when incompatible edits triggered repeated tests. See the [original policy comparison](POLICIES.md).
+- [Can workspace setup fail before an edit?](FINDINGS.md) Six of 30 trials failed when creating 50 worktrees concurrently on a 50-file fixture. All 30 serial trials succeeded.
 
 ## Run a first comparison
 

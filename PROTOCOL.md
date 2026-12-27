@@ -157,3 +157,36 @@ With --disjoint, a producer and reader share a declared unit key. Only one per k
 The fanout control uses a single worker to enforce order. One producer and five callers form a star. With immutable intentions the largest compatible subset contains five callers. The runner accepts the first safe proposal and never rolls it back. The paired workload has disjoint edges, so either endpoint can win without changing the safe count.
 
 A separate repair experiment should return test feedback to an agent, preserve the original task ID and requirements, and enqueue each revised attempt as additional demand. Report original tasks delivered, repair attempts, added load, cost and wall time under a fixed deadline. A repaired task earns credit once. The direction of the effect on backlog remains open.
+
+## Next controls · Proposed for the sprint
+
+### Vary verifier capacity
+
+For each fixed worker count, compare four verifier slots with one per worker. Keep each stream at 200 requests. The following example uses one order and one seed. Reverse the slot order on alternate repetitions, repeat with more seeds and keep trials separate. Use a fresh output directory per repetition.
+
+```sh
+out=$(mktemp -d)
+for workers in 10 50; do
+  for slots in 4 "$workers"; do
+    for rate in 120 250; do
+      python3 queue_run.py --modes pooled --policies optimistic_rebase \
+        --workers "$workers" --rounds "$((200/workers))" --verify-slots "$slots" \
+        --rate "$rate" --seed 1 --delay 0 --retries 6 --backoff-ms 5 \
+        > "$out/w$workers-v$slots-r$rate.jsonl"
+    done
+  done
+done
+echo "$out"
+```
+
+Check valid, verified, stale_rejections, checks_per_landing, active_tasks_s and land_p99_s alongside the per-check verifier_wait_ms values. Keep failures visible. A semaphore permits concurrency but cannot supply additional cores. Summed verifier_s is elapsed time across checks. Measure CPU separately if available. Use the [trace review](REVIEW.md) for the existing four-slot comparison. The archived pools matrix has a fixed design, so audit.py pools cannot validate these new standalone rows.
+
+### Probe the prospective tree
+
+Keep 1014's main-based probe as a control. The following is proposed work. For each ready edit, try a textual merge onto the current accepted batch prefix. Run the targeted check on the resulting tree, including the edit. Advance the prefix only if it passes. Preserve the previous prefix on failure. Defer and independently retest on a fresh parent before classifying a rejection. Never publish a partial test result. Require the same full verification and conditional update of the precise tree on every path.
+
+Compare both probes with identical targets and dependency information. Include a missing edge, a harmless shared dependency and an interaction beyond the chosen tests. Record whether each candidate would pass the full suite against the same prefix. Count false rejections, missed failures, repeated work and materialisation time. Report audit-only counterfactual costs separately from workflow timing.
+
+### Decide what counts before comparing
+
+Declare original requirements, priorities, deadlines and any mandatory landing or ordering constraints. Reject unsafe runs and mark unmet mandatory outcomes explicitly. Report delivery by class, age of unfinished work, repair cost and arrival-order sensitivity. When weights are useful, report the sum of predeclared weights of distinct verified requirements delivered by deadline divided by the elapsed observation window. Also show unweighted results and sensitivity to alternate weights. Never credit commits or retries as extra requirements.
