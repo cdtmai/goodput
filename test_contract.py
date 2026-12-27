@@ -2,11 +2,21 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from adapters import CHALLENGERS
 from queue_run import replay, POLICIES
 from vcs import BACKENDS, backend
 
 
 class BackendContract(unittest.TestCase):
+    def test_unimplemented_challengers_cannot_be_measured(self):
+        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","jj","oak","pijul","sapling"])
+        for name in CHALLENGERS:
+            with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
+                self.assertNotIn(name, BACKENDS)
+                self.assertFalse(CHALLENGERS[name].CAPABILITIES["implemented"])
+                with self.assertRaises(NotImplementedError):
+                    backend(name,Path(tmp),"pooled")
+
     def test_publication_and_recovery(self):
         for engine in BACKENDS:
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:

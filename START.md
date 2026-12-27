@@ -12,23 +12,23 @@ python3 --version && git --version
 python3 -m unittest -v
 ```
 
-Expect `Ran 23 tests` and `OK`. The tests create temporary repositories and need no credentials. To contribute without write access, fork first and clone your fork.
+Expect `Ran 28 tests` and `OK`. The tests create temporary repositories and need no credentials. To contribute without write access, fork first and clone your fork.
 
 ## 2. See a failure that Git does not (5 minutes)
 
 ```sh
-python3 queue_run.py --kind linked --workers 2 --rounds 1 --delay 0
+python3 goodput.py demo
 ```
 
-One edit changes a unit from seconds to milliseconds. The other adds a caller that expects seconds. Each passes alone and Git combines them cleanly, but a five-second wait becomes 5,000 seconds. The check catches it: the output says `"verified": 1`.
+One edit changes a unit from seconds to milliseconds. The other adds a caller that expects seconds. Each passes alone and Git combines them cleanly, but a five-second wait becomes 5,000 seconds. The check catches it: the linked row shows `1 of 2`. [Case 001](cases/001-timeout-unit-mismatch/README.md) shows the same failure in five states.
 
 ## 3. Watch contention (5 minutes)
 
 ```sh
-python3 queue_run.py --kind hot --workers 10 --rounds 2 --retries 6
+python3 goodput.py bench --agents 10 --overlap hot
 ```
 
-Ten scripted workers append to the same few files. In the JSON, `verified` counts tasks that landed and passed, `text_rejects` counts failed combinations, and `attempts_per_task` shows rework.
+Ten scripted workers append to the same few files. Under Correctness, check how many tasks were verified. Contention shows failed combinations and attempts per task. Add `--json` to save the record.
 
 | Term | Meaning |
 | --- | --- |

@@ -13,7 +13,7 @@ python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Expect two tests and `['git']`. A green run with only Git registered says nothing about another system.
+Expect three tests and `['git']`. Each challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run with only Git registered says nothing about another system.
 
 ## Mapping checklist
 
@@ -28,7 +28,7 @@ Open an issue that says how your system does each operation in the [contract](..
 | `publish` | Can `main` advance only if it still equals the expected parent and the tested content? |
 | `audit` | How do you read back the final contents for verification? |
 
-Then add an adapter, register it in [vcs.py](../vcs.py) and run [test_contract.py](../test_contract.py). Keep scoring, fixtures and queue policy unchanged. Time every export or synchronisation step.
+Then fill in your starter in [adapters/](../adapters/), register the class in `BACKENDS` in [vcs.py](../vcs.py), remove it from `CHALLENGERS` (update the test that lists them) and run [test_contract.py](../test_contract.py). Keep scoring, fixtures and queue policy unchanged. Time every export or synchronisation step.
 
 **A publishable finding** is either an adapter that passes the contract plus the tests for unresolved states, or a small reproducible example showing which operation cannot meet it. A documented gap counts.
 

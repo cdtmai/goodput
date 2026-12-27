@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 from typing import Protocol
 
+from adapters import CHALLENGERS
+
 
 class VCSBackend(Protocol):
     name: str
@@ -136,4 +138,7 @@ BACKENDS = {"git": GitBackend}
 
 
 def backend(name, root, mode) -> VCSBackend:
+    if name in CHALLENGERS:
+        module = CHALLENGERS[name]
+        raise NotImplementedError(f"{name} adapter is not implemented yet (task {module.CAPABILITIES['task']})")
     return BACKENDS[name](root,mode)
