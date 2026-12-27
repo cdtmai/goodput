@@ -1,0 +1,4 @@
+{
+  "reference": {"cell":"synthetic-demo-seed1","eligible":true,"verified":32,"seconds":3600,"p95_seconds":120,"attempts":36,"cpu_seconds":640,"peak_mib":500},
+  "candidate": {"cell":"synthetic-demo-seed1","eligible":true,"verified":32,"seconds":3000,"p95_seconds":120,"attempts":36,"cpu_seconds":640,"peak_mib":750}
+}

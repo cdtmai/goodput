@@ -1,0 +1,13 @@
+*Goodput · Two-week sprint · 28 Dec–10 Jan*
+
+When we double the number of coding agents, how much more working software reaches main? Where does each version-control system start to struggle?
+
+We’re starting with six people in three pairs.
+
+*A — Systems (2)* Run the same changes through Git and one alternative. Find the first failure we can reproduce.
+*B — Delivery (2)* Build the tasks and hidden tests. Compare splitting related work across workers with keeping it together.
+*C — Evaluation (2)* Check the scoring rules, plot the results and reproduce the strongest finding on another machine.
+
+Reply with A, B or C, what you can take on and your availability for the next two weeks. Example: “B, I can write the timeout tests, 3 hours this week.”
+
+First working demos on Sunday 3 January. Results and next decision on Sunday 10 January. Both calls start at 17:00 GMT. You’re also welcome to review a single test or follow along.
