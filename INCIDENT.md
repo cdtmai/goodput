@@ -1,5 +1,9 @@
 # One incident for Goodput
 
+**A short report is enough to start.** What changed? What broke when the changes met? How did you notice and recover? Add a public link if you have one. A volunteer can help with the table.
+
+[Team A guide](teams/A.md) · [Work board](SPRINT.md)
+
 Copy these prompts into a GitHub issue. Share only public or anonymised material. A minimal example is enough if the original code is private. Mark estimates and synthetic substitutions.
 
 - **Outcome.** What work had to ship? Which requirement was mandatory, by when, and what happened when it failed?

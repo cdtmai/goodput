@@ -1,5 +1,7 @@
 # Goodput protocol · Pilot
 
+New here? Start with the [two-edit walkthrough](README.md#try-it-locally). For existing evidence, use the [index](results/README.md). For an experiment you want to run, read the [landing rule](#shared-landing-rule) and [proposed controls](#next-controls-for-the-sprint). Historical sections describe different runners. The first burst experiment uses bench.py. Later queue experiments use queue_run.py.
+
 ## Two separate outputs
 
 1. **Failure envelope.** For each workload and setup show the highest tested passing concurrency, first observed failure, repetitions affected, stage and error. Report non-monotonic failures explicitly. Mark untested loads unknown. A single error warrants investigation. It does not establish a general limit.
@@ -90,7 +92,7 @@ python3 compare.py --summary zero.jsonl
 
 Run files separately. The historical report.py script accepts only bench.py rows. Do not mix versions. The new experiment uses a fixed-rate stream, three seeds and a rotating order. Repeat on other machines with longer windows and additional service costs before generalising.
 
-## Batch 1812 · Two follow-up experiments
+## Batch 1812 follow-up experiments
 
 Run each suite on its own. The archived trials used seed 1. Change the seed for a new task order. The audit checks the design, event counts, accepted trees and verification records. It cannot independently reconstruct the discarded repositories.
 
@@ -124,7 +126,7 @@ The assemblies array includes recursive attempts. text_rejects counts all failed
 
 ## Batch 1014 · Admission, packing and order
 
-Run the three scripts sequentially. Review.py reads the archived files. Use audit.py on fresh files to check the design and ledger. The packing experiment requires Git with merge-tree --write-tree and --merge-base support. We used Git 2.56.1.
+Run the three scripts sequentially. review.py reads the archived files. Use audit.py on fresh files to check the design and ledger. The packing experiment requires Git with merge-tree --write-tree and --merge-base support. We used Git 2.56.1.
 
 ```sh
 python3 review.py
@@ -158,7 +160,7 @@ The fanout control uses a single worker to enforce order. One producer and five 
 
 A separate repair experiment should return test feedback to an agent, preserve the original task ID and requirements, and enqueue each revised attempt as additional demand. Report original tasks delivered, repair attempts, added load, cost and wall time under a fixed deadline. A repaired task earns credit once. The direction of the effect on backlog remains open.
 
-## Next controls · Proposed for the sprint
+## Next controls for the sprint
 
 ### Vary verifier capacity
 
