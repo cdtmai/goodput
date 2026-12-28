@@ -161,7 +161,7 @@ def cell(rows, fields, dimension, complete):
     if not rows:
         return "none"
     for row in rows:
-        missing = [f for f in fields[dimension] if f not in row]
+        missing = [f for f in fields[dimension] if row.get(f) is None]
         if missing:
             raise SystemExit(f"selected record lacks {missing}")
     return complete
@@ -174,12 +174,16 @@ def git_cells(sprint, pilot, low, high):
         chosen = [r for r in sprint if low <= r["workers"] <= high]
         if chosen:
             # Workspace cost is incomplete until RAM is recorded.
-            partial = dimension == 4 and not all("ram_bytes" in r for r in chosen)
+            partial = dimension == 4 and any(r.get("ram_bytes") is None for r in chosen)
             out.append(cell(chosen, QUEUE_FIELDS, dimension, "part" if partial else "yes"))
         else:
             early = [r for r in pilot if low <= r["workers"] <= high]
             value = cell(early, BURST_FIELDS, dimension, "pilot")
-            out.append("old" if value == "pilot" and dimension == 3 else value)
+            if value == "pilot" and dimension == 3:
+                value = "old"
+            elif value == "pilot" and dimension == 4 and any(r.get("ram_bytes") is None for r in early):
+                value = "bare"
+            out.append(value)
     return out
 
 
@@ -189,11 +193,12 @@ def coverage():
     columns = ["Throughput", "Latency", "Contention", "Correctness", "Workspace\ncost"]
     systems = list(SYSTEMS.values())
     git = {title: git_cells(sprint, pilot, low, high) for title, low, high in
-           (("10 to 20 agents", 10, 20), ("100 agents", 100, 100), ("1,000 agents", 1000, 1000))}
+           (("10 and 20 workers", 10, 20), ("100 workers", 100, 100), ("1,000 workers", 1000, 1000))}
     for title, values in git.items():
         print(title, values)
     style = {"yes": (BLUE, "white", "recorded"), "part": (PALE_BLUE, INK, "no RAM"),
              "pilot": (PALE_BLUE, INK, "pilot"), "old": (PALE_BLUE, INK, "older\ncheck"),
+             "bare": (PALE_BLUE, INK, "pilot,\nno RAM"),
              "none": (PALE_GRAY, MUTED, "-")}
 
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.2), sharey=True)
