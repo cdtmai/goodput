@@ -13,19 +13,19 @@ import bench
 import goodput
 import matched
 import setup_probe
-from adapters import CHALLENGERS, jj, pijul
+from adapters import CHALLENGERS, jj, pijul, sapling
 from queue_run import replay, storage, POLICIES
 from vcs import BACKENDS, backend
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
-INSTALLED = [name for name in BACKENDS
-             if {"jj": jj, "pijul": pijul}.get(name) is None or {"jj": jj, "pijul": pijul}[name].executable()]
+OPTIONAL = {"jj": jj, "pijul": pijul, "sapling": sapling}
+INSTALLED = [name for name in BACKENDS if name not in OPTIONAL or OPTIONAL[name].executable()]
 
 
 class BackendContract(unittest.TestCase):
     def test_unimplemented_challengers_cannot_be_measured(self):
-        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak","sapling"])
+        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak"])
         for name in CHALLENGERS:
             with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
                 self.assertNotIn(name, BACKENDS)

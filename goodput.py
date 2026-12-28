@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-from adapters import CHALLENGERS, jj, pijul
+from adapters import CHALLENGERS, jj, pijul, sapling
 from queue_run import POLICIES, replay
 from vcs import BACKENDS
 from workload import quantile
@@ -52,7 +52,7 @@ def doctor():
         found = "found" if shutil.which(module.EXECUTABLE) else "missing"
         print(f"{name:<10} {found:<8} adapter not implemented ({module.CAPABILITIES['task']}); "
               f"`{module.EXECUTABLE}`: {module.INSTALL_URL}")
-    for module, variable in ((jj, "JJ_BIN"), (pijul, "PIJUL_BIN")):
+    for module, variable in ((jj, "JJ_BIN"), (pijul, "PIJUL_BIN"), (sapling, "SL_BIN")):
         found = "found" if module.executable() else "missing"
         print(f"{module.NAME:<10} {found:<8} adapter available; `{module.EXECUTABLE}` or {variable}: "
               f"{module.INSTALL_URL}")

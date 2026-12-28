@@ -2,7 +2,7 @@
 
 [Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Landscape](../LANDSCAPE.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
-Git, Jujutsu and Pijul are registered. Three other systems are open to anyone who wants to try them, and there are no results for any of them: follow each project's own install page.
+Git, Jujutsu, Pijul and Sapling are registered. Two other systems are open to anyone who wants to try them, and there are no results for any of them: follow each project's own install page.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Expect `OK` and `['git', 'jj', 'pijul']`; jj and Pijul cases run only where those programs are installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
+Expect `OK` and `['git', 'jj', 'pijul', 'sapling']`; the challenger cases run only where those programs are installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
 
 ## Mapping checklist
 
@@ -54,7 +54,7 @@ Parallel branches can share one working directory, which the contract's isolated
 
 [Install](https://sapling-scm.com/docs/introduction/installation) · executable `sl`
 
-Start with Git-compatible mode. The server and virtual filesystem are not publicly supported, so say what your result does and does not cover. Check that `sl` on your machine is Sapling.
+The [adapter](../adapters/sapling.py) passes the contract on a native Git repository ([mapping](../ADAPTER.md#sapling-mapping)); reproduce it on another host. Start with Git-compatible mode. The server and virtual filesystem are not publicly supported, so say what your result does and does not cover. Check that `sl` on your machine is Sapling.
 
 ## C5 Oak
 

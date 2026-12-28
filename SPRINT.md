@@ -43,7 +43,7 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 | [C1](teams/C.md#c1-jujutsu) | Adapter in; awaiting reproduction | Jujutsu: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C2](teams/C.md#c2-pijul) | Adapter in; publication gap open | Pijul: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C3](teams/C.md#c3-gitbutler) | Open | GitButler: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
-| [C4](teams/C.md#c4-sapling) | Open | Sapling: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
+| [C4](teams/C.md#c4-sapling) | Adapter in; awaiting reproduction | Sapling: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C5](teams/C.md#c5-oak) | Open | Oak: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C6](teams/C.md#c6-matched-comparison) | Open: C1 adapter available | A matched comparison with Git | Report unsupported operations alongside results. |
 | [D1](teams/D.md#d1--write-the-scoring-rule) | Open | Pass/fail limits for one scenario | Uses a case from Team A, or a synthetic one. |

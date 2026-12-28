@@ -6,6 +6,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Added
 
+- A Sapling backend (`--engine sapling`) in Git-compatible mode, with `sl` workspaces and commits and Git publication. No comparison has been recorded.
 - A Pijul backend (`--engine pijul`). Its publish step is a cooperative lock, not a compare-and-swap: a writer bypassing it can leave `main` in an unverified state. No comparison has been recorded.
 - A Jujutsu backend (`--engine jj`) that passes the shared contract, with its own tests. It publishes to a Git ref in jj's store, because jj has no compare-and-swap for a bookmark; CI installs a pinned jj. No comparison with Git has been recorded yet.
 - `matched.py`, a driver for paired Git and jj runs. No results from it are recorded.

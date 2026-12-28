@@ -1,6 +1,6 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py) and [Pijul](adapters/pijul.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)). Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py), [Pijul](adapters/pijul.py) and [Sapling](adapters/sapling.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)). Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
 
 ## Contract
 
@@ -33,6 +33,15 @@ The adapter needs pijul on PATH, or PIJUL_BIN set to it; CI uses 1.0.0-beta.26. 
 - Every workspace is a clone and every refresh is a new clone, because `reset` keeps untracked files and recorded changes. Store access is serialised. Timings reflect these choices as much as Pijul.
 - Unresolved conflicts are detected by the conflict report of `pull` and by conflict markers in files.
 - Nothing is pushed to a remote and nothing is exported to Git.
+
+## Sapling mapping
+
+The adapter needs Sapling's `sl` on PATH, or SL_BIN set to it; CI uses 0.2.20261103-145137+6282ac56. It runs `sl` on a native Git repository with one `sl worktree` per worker, in the modes `cold`, `pooled`, `worktree` and `serial-setup`. `clone` and `reflink` are unsupported.
+
+- Publication is the Git backend's: parent and tree are read from the commit, and `git update-ref` moves `refs/heads/main` against the expected value. Publication cost is therefore Git's.
+- Sapling supplies workspaces, commits and reassembly (`graft`, then `revert`). Results are a hybrid and every comparison must say so.
+- This is Git-compatible mode only. No Sapling server, virtual filesystem or remote is tested.
+- Each operation is one or more `sl` processes. Timings include the adapter's choice of commands.
 
 ## Before comparing numbers
 

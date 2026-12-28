@@ -8,6 +8,7 @@ from typing import Protocol
 from adapters import CHALLENGERS
 from adapters.jj import JujutsuBackend
 from adapters.pijul import PijulBackend
+from adapters.sapling import SaplingBackend
 
 
 class VCSBackend(Protocol):
@@ -136,7 +137,8 @@ class GitBackend:
             raise RuntimeError("unverified canonical main")
 
 
-BACKENDS = {"git": GitBackend, "jj": JujutsuBackend, "pijul": PijulBackend}
+BACKENDS = {"git": GitBackend, "jj": JujutsuBackend, "pijul": PijulBackend,
+            "sapling": SaplingBackend}
 
 
 def limits(name):
