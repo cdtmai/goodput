@@ -14,6 +14,14 @@ Start at the claim you want to check. Run commands from the repository root. A *
 | Did early checks or a different pool size help? | [Packing](../docs/pilot/PACKING.md) | [Strategies](strategies-1014.jsonl) · [Pools](pools-1014.jsonl) · [Order](fanout-1014.jsonl) |
 | When were checks already stale? | [Trace analysis and code](../docs/pilot/REVIEW.md) | Reuses [1014 pools](pools-1014.jsonl) |
 
+## Charts
+
+The PNG files in [charts/](charts/) are built by [charts.py](../charts.py) from the records above. It is the only script that needs matplotlib:
+
+```sh
+uv run --no-project --with matplotlib==3.10.7 python charts.py
+```
+
 ## Recalculate without running Git experiments
 
 ```sh

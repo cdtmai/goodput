@@ -5,9 +5,38 @@ Two questions about many coding agents working on one codebase:
 1. **Across real version-control systems, at how many concurrent agents (10, 100, 1,000) does each one break, and what breaks first?**
 2. **How much verified software lands and stays working on `main` per unit of time?** We call that goodput.
 
-A [CDTM Applied AI Lab](https://github.com/cdtmai) project. [Start here](START.md) · [Open tasks](SPRINT.md) · [Landscape](LANDSCAPE.md) · [Meeting notes](meetings/README.md)
+A [CDTM Applied AI Lab](https://github.com/cdtmai) project.
 
-**Status:** the runner replays scripted edits on local Git with up to 100 workers. No other system has been benchmarked, and no live agents have been run.
+## Find your way in 60 seconds
+
+| You want to… | Go to |
+| --- | --- |
+| See what we know so far | [Where we stand](#where-we-stand), below |
+| See what changed | [CHANGELOG.md](CHANGELOG.md) |
+| Run something | [Quickstart](#quickstart) |
+| Pick a task | [Work board](SPRINT.md) · [First hour](START.md) |
+| Check a number | [Evidence index](results/README.md) |
+| Compare systems | [Landscape](LANDSCAPE.md) |
+| Join the Sunday session | [Meeting notes](meetings/README.md) |
+
+## Where we stand
+
+As of 28 December 2026. Everything measured so far uses **scripted edits on local Git**. No live agents have been run and no other system has been benchmarked.
+
+| Question | Status | What we found | Still open | Evidence |
+| --- | --- | --- | --- | --- |
+| Where does workspace setup break? | **Observed** on one macOS host | Adding worktrees one at a time: 0 of 300 trials failed. Concurrently: failures at every tested level from 5 to 50 workers, reaching 15 and 17 of 30 trials at 50. | Cause; a Linux control; other hosts | [Note](results/SETUP-dcfd.md) |
+| Do more verifier slots land more work? | **Inconclusive** | No answer from 62 valid runs with 1 to 20 slots on a busy host, with checks that add no delay. | A repeat with slower checks on a quiet host | [Note](results/CAPACITY-dcfd.md) |
+| Which failures matter in real work? | **Open** | One synthetic example, no real incident yet. | [Share one](INCIDENT.md) | [Case 001](cases/001-timeout-unit-mismatch/README.md) |
+| Can another system do better than Git? | **Open** | Nothing measured. Five backends have starter files and no adapter. | [Team C](teams/C.md) | [Landscape](LANDSCAPE.md) |
+
+![Share of trials in which concurrent git worktree add failed, by worker count](results/charts/b2-worktree-setup-failures.png)
+
+![Verified tasks by number of verifier slots, for 10 and 20 workers; inconclusive](results/charts/b1-verifier-capacity-goodput.png)
+
+![Which systems, scales and dimensions have been measured](results/charts/benchmark-progress-matrix.png)
+
+Charts are computed from the committed records by [charts.py](charts.py). In the last one, pilot cells come from a few early runs whose correctness check was weaker than the current one ([protocol](PROTOCOL.md)).
 
 ## Quickstart
 
