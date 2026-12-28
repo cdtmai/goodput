@@ -1,0 +1,37 @@
+# C6: Git and Jujutsu adapters on matched cells (b2d0995, macOS)
+
+**In this adapter and on this busy host, the Git backend delivered verified tasks faster than the jj backend in all 31 complete pairs.** The ratio of Git to jj tasks per second ranged from 1.7 to 7.6 across pairs (median 4.1). This compares two adapters, not Git with Jujutsu as tools.
+
+## What ran
+
+`python3 matched.py run` at commit `b2d09958c4fabe5ea9ea59249485e1f6c9ec3170`, 28 December 2026, from a clean clone. 64 runs: 10 and 20 workers, pooled and cold, serial and batched queue, four seeds, two rounds of independent edits, 0.05 s check delay, 4 verifier slots. Git 2.55.0, jj 0.48.0, Python 3.14.3, macOS 27.2.1 arm64, 12 CPUs.
+
+```sh
+xz -dk results/matched-b2d0995.jsonl.xz && python3 matched.py summary results/matched-b2d0995.jsonl
+```
+
+Run the summary at the recorded commit: it compares rows with that version's plan.
+
+## Results
+
+- 63 runs were valid. One Git run (10 workers, cold, serial, seed 1) failed in `git worktree add`, the failure recorded in [B2](SETUP-dcfd.md). Its pair is left out of both engines' medians, which also hides a Git failure from those medians.
+- Every valid run landed every offered task (20 or 40).
+- Median ratio per cell ranged from 2.7 to 5.4.
+
+Mean time per backend call over the complete pairs, in milliseconds:
+
+| Operation | Git | jj |
+| --- | ---: | ---: |
+| create_workspace | 71 | 683 |
+| refresh | 58 | 568 |
+| commit | 74 | 612 |
+| assemble | 62 | 523 |
+| tree | 25 | 71 |
+| publish | 48 | 54 |
+
+## Limits
+
+- **The host was busy** with unrelated builds and tests: the 1-minute load before a run ranged from 8 to 35 (median 17). Paired runs were back to back, but absolute times are not reusable.
+- The jj adapter is a hybrid: jj workspaces and commits, with publication by `git update-ref`. It runs one or more `jj` processes per operation; `refresh` and `assemble` run several. A different adapter could be faster.
+- Independent edits only, so there were no conflicts to compare. Tiny generated repositories, scripted workers, no remote, no RAM measurement.
+- One host, one session. Nobody has reproduced it.
