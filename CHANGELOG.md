@@ -10,6 +10,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 - `matched.py`, a driver for paired Git and jj runs. No results from it are recorded.
 - This changelog.
 - A progress table, a navigation guide and three charts in the README, rebuilt from committed records by `charts.py`.
+- A first [Pijul mapping](docs/pijul/MAPPING.md) of the backend contract with a probe script. It found no way to publish only if `main` is unchanged; remotes and hooks are untested, and there is no adapter.
 
 ### Changed
 
