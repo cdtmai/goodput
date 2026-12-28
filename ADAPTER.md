@@ -1,6 +1,6 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git is the only registered backend today. Task C adds a class implementing VCSBackend, registers it under jj in BACKENDS and selects it with --engine jj. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git is the only registered backend today. Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it under jj in BACKENDS and selects it with --engine jj. No separate queue or scoring implementation.
 
 ## Contract
 

@@ -11,15 +11,15 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project. [Start here](START.m
 
 ## Quickstart
 
-Python 3.10 or newer and **Git 2.40 or newer**, on Linux or macOS. Nothing else to install. The test suite includes packing tests that use `git merge-tree --merge-base`, which older Git rejects. With Git 2.28 to 2.39 you can still run the `queue_run.py` example below, which uses the serial queue.
+Python 3.10 or newer and **Git 2.40 or newer**, on Linux or macOS. Nothing else to install. The test suite includes packing tests that use `git merge-tree --merge-base`, which older Git rejects. With Git 2.28 to 2.39 you can still run `python3 goodput.py demo` below, which uses the serial queue.
 
 ```sh
 git clone https://github.com/cdtmai/goodput.git && cd goodput
-python3 queue_run.py --kind linked --workers 2 --rounds 1 --delay 0
-python3 -m unittest -v
+python3 goodput.py demo
+python3 goodput.py bench --engine git --agents 10 --overlap hot
 ```
 
-The second command makes two edits that each pass alone and fail together: one switches to milliseconds, the other expects seconds. In its JSON output, `"verified": 1` means only one of the two landed. The third runs the test suite.
+The demo makes two edits that each pass alone and fail together: one switches to milliseconds, the other expects seconds. Only one of the two lands. The benchmark runs ten scripted workers against the same few files and prints each dimension. `python3 goodput.py doctor` lists which other tools you have installed.
 
 ## The systems
 
@@ -43,7 +43,7 @@ Links, trade-offs, coordination layers and existing benchmarks are in [LANDSCAPE
 
 | Dimension | Question |
 | --- | --- |
-| Throughput | How many verified tasks per second? |
+| Throughput | How many attempts, including retries and rejections, are decided per second? |
 | Latency | p50 and p99 to a decision and to landing |
 | Contention | How many conflicts, stale attempts and retries? |
 | Correctness | Was any accepted write lost? Does final `main` pass? |
@@ -55,7 +55,7 @@ Links, trade-offs, coordination layers and existing benchmarks are in [LANDSCAPE
 | Overlap | Even, hot files | Both |
 | Repository size | About 100 MB, 10 GB or more | Tiny generated repositories only |
 
-RAM is not measured yet, and p50 is recorded for queue waits only. Untested cells are unknown, not passed.
+RAM is not measured yet. Disk per agent is setup growth divided by the number of agents. Higher throughput can mean more rework, so read it beside goodput. Untested cells are unknown, not passed.
 
 **We intend to compare two things separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). The current runner does not isolate them yet: its policies are complete Git implementations, and no other backend is registered. Any comparison must use the same correctness rules and count the cost. A system that skips checks is not faster.
 
