@@ -47,7 +47,7 @@ class Jujutsu(unittest.TestCase):
         self.v.jj(self.v.main, "bookmark", "set", "main", "--allow-backwards", "-r", revision)
         self.v.jj(self.v.main, "git", "export")
 
-    def test_a_raw_jj_writer_cannot_overwrite_main(self):
+    def test_an_unsynchronised_jj_bookmark_cannot_move_main(self):
         left, a = self.edit(0, "left\n")
         _, b = self.edit(1, "right\n")
         tree = self.v.tree(left)
@@ -55,6 +55,26 @@ class Jujutsu(unittest.TestCase):
         self.assertEqual(self.v._head(), self.base)
         self.assertTrue(self.v.publish(left, a, self.base, tree))
         self.move_bookmark(b)
+        self.assertEqual(self.v._head(), a)
+
+    def test_a_jj_writer_who_imported_main_can_move_it_and_is_not_overwritten(self):
+        left, a = self.edit(0, "left\n")
+        _, b = self.edit(1, "right\n")
+        tree = self.v.tree(left)
+        self.v.jj(self.v.main, "git", "import")
+        self.move_bookmark(b)
+        self.assertEqual(self.v._head(), b)
+        self.assertFalse(self.v.publish(left, a, self.base, tree))
+        self.assertEqual(self.v._head(), b)
+
+    def test_an_export_based_on_an_older_main_is_refused(self):
+        left, a = self.edit(0, "left\n")
+        _, b = self.edit(1, "right\n")
+        tree = self.v.tree(left)
+        self.v.jj(self.v.main, "git", "import")
+        self.v.jj(self.v.main, "bookmark", "set", "main", "-r", b)
+        self.assertTrue(self.v.publish(left, a, self.base, tree))
+        self.v.jj(self.v.main, "git", "export")  # warns and leaves the ref alone
         self.assertEqual(self.v._head(), a)
 
     def test_main_moving_just_before_the_update_is_not_overwritten(self):

@@ -16,8 +16,8 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 
 The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git object store that is not colocated, one `jj workspace` per worker, and the modes `cold`, `pooled`, `worktree` and `serial-setup`. `clone` and `reflink` are unsupported.
 
-- jj has no compare-and-swap for a bookmark, so canonical `main` is `refs/heads/main` in the backing Git store. `publish` moves it with `git update-ref <new> <expected>`, the same guarantee as the Git backend. jj bookmarks are not canonical: a jj user moving `main` changes nothing here ([test_jj.py](test_jj.py)).
-- Publication cost is therefore a Git ref update, not a jj operation. jj supplies the workspaces, commits and reassembly. Git is also required, for publication and for the verified tree identity.
+- jj has no compare-and-swap for a bookmark, so canonical `main` is `refs/heads/main` in the backing Git store. `publish` moves it with `git update-ref <new> <expected>`, the same guarantee as the Git backend. jj bookmarks are not canonical, but they can be synchronised with the ref. A jj bookmark that was never imported does not move it. A jj user who runs `jj git import`, moves `main` and runs `jj git export` does move it, as any Git writer can; `publish` then returns false for the old parent. An export based on an older value of the ref is refused ([test_jj.py](test_jj.py)).
+- Timings are for a hybrid, jj workspaces with Git publication, and every comparison must say so. Publication cost is a Git ref update, not a jj operation. jj supplies the workspaces, commits and reassembly. Git is also required, for publication and for the verified tree identity.
 - Nothing is pushed to another repository, so no remote publication cost is measured.
 - Each operation is one or more `jj` processes. Timings include the adapter's choice of commands, not only jj.
 
