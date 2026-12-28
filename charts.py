@@ -124,32 +124,86 @@ def verifier_capacity():
     save(fig, "b1-verifier-capacity-goodput.png")
 
 
-def coverage():
-    """Git cells are checked against the records named here; other systems have no adapter."""
-    sprint = [r["records"][0] for r in records("capacity-dcfd.jsonl.xz") if r["records"][0].get("valid")]
-    burst = [r for r in records("bursts.jsonl") + records("control.jsonl")
-             if r.get("valid") and r.get("workers") == 100]
-    for name in ("active_tasks_s", "land_p99_s", "attempts_per_task", "verified", "setup_delta_bytes"):
-        assert all(name in r for r in sprint), name
-    for name in ("goodput_per_s", "p99_s", "events", "verified", "extra_bytes"):
-        assert burst and all(name in r for r in burst), name
+SYSTEMS = {"git": "Git worktrees", "jj": "Jujutsu", "pijul": "Pijul",
+           "gitbutler": "GitButler", "sapling": "Sapling", "oak": "Oak"}
+# Record fields that show a dimension was measured, per kind of evidence.
+QUEUE_FIELDS = [("active_tasks_s",), ("land_p99_s", "events"), ("attempts_per_task", "stale_rejections"),
+                ("verified", "valid"), ("setup_s", "setup_delta_bytes")]
+BURST_FIELDS = [("goodput_per_s",), ("p99_s", "events"), ("events",), ("verified", "valid"), ("extra_bytes",)]
 
+
+def evidence():
+    """Valid records that can fill a matrix cell, selected by content, not by hand.
+
+    Returns (sprint, pilot): queue_run records on worktree slots from the archived
+    sprint runs, and early bench.py records that created worktrees.
+    """
+    sprint = []
+    for run in records("capacity-dcfd.jsonl.xz"):
+        if run["exit_code"] == 0 and len(run["records"]) == 1 and run["records"][0].get("valid"):
+            record = run["records"][0]
+            if record["mode"] in ("pooled", "cold"):
+                sprint.append(record)
+    pilot = [r for name in ("bursts.jsonl", "control.jsonl") for r in records(name)
+             if r.get("valid") and r.get("mode") in ("worktree", "serial-setup")]
+    # Stop rather than draw a stale matrix if another backend's results are committed.
+    for path in sorted(RESULTS.glob("*.jsonl*")):
+        for row in records(path.name):
+            for r in row.get("records", [row]):
+                backend = r.get("engine") or r.get("backend") or "git"
+                if backend != "git":
+                    raise SystemExit(f"{path.name}: results for '{backend}'; add its criteria to coverage()")
+    return sprint, pilot
+
+
+def cell(rows, fields, dimension, complete):
+    """'none' without evidence; fail if selected evidence lacks what the dimension needs."""
+    if not rows:
+        return "none"
+    for row in rows:
+        missing = [f for f in fields[dimension] if f not in row]
+        if missing:
+            raise SystemExit(f"selected record lacks {missing}")
+    return complete
+
+
+def git_cells(sprint, pilot, low, high):
+    """Sprint records make a cell 'yes'; otherwise pilot records make it 'pilot'."""
+    out = []
+    for dimension in range(5):
+        chosen = [r for r in sprint if low <= r["workers"] <= high]
+        if chosen:
+            # Workspace cost is incomplete until RAM is recorded.
+            partial = dimension == 4 and not all("ram_bytes" in r for r in chosen)
+            out.append(cell(chosen, QUEUE_FIELDS, dimension, "part" if partial else "yes"))
+        else:
+            early = [r for r in pilot if low <= r["workers"] <= high]
+            value = cell(early, BURST_FIELDS, dimension, "pilot")
+            out.append("old" if value == "pilot" and dimension == 3 else value)
+    return out
+
+
+def coverage():
+    """Every cell is computed from the selected records. Other systems have none."""
+    sprint, pilot = evidence()
     columns = ["Throughput", "Latency", "Contention", "Correctness", "Workspace\ncost"]
-    systems = ["Git worktrees", "Jujutsu", "Pijul", "GitButler", "Sapling", "Oak"]
-    git = {"10 to 20 agents": ["yes", "yes", "yes", "yes", "part"],
-           "100 agents": ["pilot"] * 5,
-           "1,000 agents": ["none"] * 5}
+    systems = list(SYSTEMS.values())
+    git = {title: git_cells(sprint, pilot, low, high) for title, low, high in
+           (("10 to 20 agents", 10, 20), ("100 agents", 100, 100), ("1,000 agents", 1000, 1000))}
+    for title, values in git.items():
+        print(title, values)
     style = {"yes": (BLUE, "white", "recorded"), "part": (PALE_BLUE, INK, "no RAM"),
-             "pilot": (PALE_BLUE, INK, "pilot"), "none": (PALE_GRAY, MUTED, "-")}
+             "pilot": (PALE_BLUE, INK, "pilot"), "old": (PALE_BLUE, INK, "older\ncheck"),
+             "none": (PALE_GRAY, MUTED, "-")}
 
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.2), sharey=True)
     fig.subplots_adjust(left=0.11, right=0.995, top=0.69, bottom=0.1, wspace=0.05)
     heading(fig, "What has been measured so far",
             "Scripted workers on tiny generated repositories. No live agents and no large repositories.")
-    for ax, (scale, git_cells) in zip(axes, git.items()):
+    for ax, (scale, row_values) in zip(axes, git.items()):
         for row, system in enumerate(systems):
             for col in range(len(columns)):
-                fill, ink, label = style[git_cells[col] if system == "Git worktrees" else "none"]
+                fill, ink, label = style[row_values[col] if system == "Git worktrees" else "none"]
                 ax.add_patch(Rectangle((col + 0.03, row + 0.05), 0.94, 0.9, color=fill, linewidth=0))
                 ax.text(col + 0.5, row + 0.5, label, ha="center", va="center", color=ink, fontsize=8)
         ax.set_xlim(0, len(columns))
@@ -161,8 +215,9 @@ def coverage():
         ax.tick_params(length=0)
         for spine in ax.spines.values():
             spine.set_visible(False)
-    fig.text(0.01, 0.02, "pilot: a few early Linux burst runs, some of which failed during setup. "
-             "-: not measured.", fontsize=8.5, color=MUTED)
+    fig.text(0.01, 0.02, "pilot: a few early Linux burst runs, some of which failed during setup. older check: "
+             "those runs predate today's stronger final-state checks. -: not measured.",
+             fontsize=8.5, color=MUTED)
     save(fig, "benchmark-progress-matrix.png")
 
 
