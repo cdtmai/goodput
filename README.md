@@ -28,7 +28,7 @@ As of 28 December 2026. Everything measured so far uses **scripted edits on loca
 | Where does workspace setup break? | **Observed** on one macOS host | Adding worktrees one at a time: 0 of 300 trials failed. Concurrently: failures at every tested level from 5 to 50 workers, reaching 15 and 17 of 30 trials at 50. | Cause; a Linux control; other hosts | [Note](results/SETUP-dcfd.md) |
 | Do more verifier slots land more work? | **Inconclusive** | No answer from 62 valid runs with 1 to 20 slots on a busy host, with checks that add no delay. | A repeat with slower checks on a quiet host | [Note](results/CAPACITY-dcfd.md) |
 | Which failures matter in real work? | **Open** | One synthetic example, no real incident yet. | [Share one](INCIDENT.md) | [Case 001](cases/001-timeout-unit-mismatch/README.md) |
-| Can another system do better than Git? | **Open** | Nothing measured. Five backends have starter files and no adapter. | [Team C](teams/C.md) | [Landscape](LANDSCAPE.md) |
+| Can another system do better than Git? | **Open** | No matched runs yet. A Jujutsu adapter passes the contract; four other systems have starter files only. | [Team C](teams/C.md) | [Landscape](LANDSCAPE.md) |
 
 ![Share of trials in which concurrent git worktree add failed, by worker count](results/charts/b2-worktree-setup-failures.png)
 
@@ -55,7 +55,7 @@ The demo makes two edits that each pass alone and fail together: one switches to
 | System | Kind | Where it stands here |
 | --- | --- | --- |
 | Git worktrees and merge queues | Open source; hosted queues | Runnable baseline (the queue is our own local replay) |
-| Jujutsu | Open source | Open task C1 |
+| Jujutsu | Open source | [Adapter](adapters/jj.py); no matched comparison |
 | Pijul | Open source | Open task C2 |
 | GitButler | Source-available | Open task C3 |
 | Sapling | Open source | Open task C4 |

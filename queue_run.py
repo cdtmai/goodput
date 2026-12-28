@@ -28,7 +28,7 @@ def storage(root):
             continue
         seen.add(key)
         parts = path.relative_to(root).parts
-        bucket = ("metadata" if ".git" in parts else
+        bucket = ("metadata" if {".git",".jj"} & set(parts) else
                   "caches" if set(parts) & {"node_modules","target",".venv","__pycache__"}
                   else "files")
         counts[bucket] += st.st_blocks * 512

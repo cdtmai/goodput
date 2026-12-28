@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-from adapters import CHALLENGERS
+from adapters import CHALLENGERS, jj
 from queue_run import POLICIES, replay
 from vcs import BACKENDS
 from workload import quantile
@@ -52,6 +52,8 @@ def doctor():
         found = "found" if shutil.which(module.EXECUTABLE) else "missing"
         print(f"{name:<10} {found:<8} adapter not implemented ({module.CAPABILITIES['task']}); "
               f"`{module.EXECUTABLE}`: {module.INSTALL_URL}")
+    found = "found" if jj.executable() else "missing"
+    print(f"{jj.NAME:<10} {found:<8} adapter available; `{jj.EXECUTABLE}` or JJ_BIN: {jj.INSTALL_URL}")
     print("A found program is matched by name only. Check that it is the tool you expect.")
     return 0 if usable else 1
 
@@ -148,7 +150,7 @@ def main(argv=None):
     as_json = args.pop("json")
     try:
         result = bench(**args)
-    except (Unsupported, ValueError) as exc:
+    except (Unsupported, ValueError, NotImplementedError) as exc:
         print(f"not measured: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result)) if as_json else table(result)

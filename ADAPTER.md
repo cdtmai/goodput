@@ -1,6 +1,6 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git is the only registered backend today. Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it under jj in BACKENDS and selects it with --engine jj. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git and [Jujutsu](adapters/jj.py) are registered. Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
 
 ## Contract
 
@@ -11,6 +11,15 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 - assemble(parent, changes) reconstructs a candidate at the integration checkout, applying each proposal in order. Return false for a text conflict, raise for transport or storage errors. A failed group can be bisected. Always start from the supplied parent, including after a failed batch.
 - publish(ws, revision, expected, tree) checks the tested tree and parent. Atomically advance canonical main only if its current value equals expected. Return false for a stale parent and raise on other failures. Never credit a private head or a deferred conflict. Include required export work in the publication cost.
 - audit(head, tree) checks the canonical target and makes its exact contents available at main for final verification. The shared runner owns task truth, retry limits and timing.
+
+## Jujutsu mapping
+
+The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git object store that is not colocated, one `jj workspace` per worker, and the modes `cold`, `pooled`, `worktree` and `serial-setup`. `clone` and `reflink` are unsupported.
+
+- jj has no compare-and-swap for a bookmark: two writers starting from the same operation both succeed and leave `main` conflicted ([test_jj.py](test_jj.py)). `publish` therefore holds a lock, which only covers the threads of one runner.
+- The verified tree identity is read from the Git store with `git rev-parse`, so Git is also required.
+- Canonical `main` is a jj bookmark inside jj's store. Nothing is exported or pushed, so no export cost is measured.
+- Each operation is one or more `jj` processes. Timings include the adapter's choice of commands, not only jj.
 
 ## Before comparing numbers
 

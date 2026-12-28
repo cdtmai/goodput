@@ -2,7 +2,7 @@
 
 [Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Landscape](../LANDSCAPE.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
-Git is the only registered backend. Five others are open to anyone who wants to try them. There are no results for any of them yet, and we have not installed them: follow each project's own install page.
+Git and Jujutsu are registered. Four other systems are open to anyone who wants to try them, and there are no results for any of them: follow each project's own install page.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Expect three tests and `['git']`. Each challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run with only Git registered says nothing about another system.
+Expect three tests and `['git', 'jj']`; the jj cases run only where jj is installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
 
 ## Mapping checklist
 
@@ -36,7 +36,7 @@ Then fill in your starter in [adapters/](../adapters/), register the class in `B
 
 [Install](https://docs.jj-vcs.dev/latest/install-and-setup/) · executable `jj`
 
-Use a Git-backed repository first. Conflicts live inside commits, so show that an unresolved commit can never be published. Check how concurrent operations in the operation log affect `publish`.
+The [adapter](../adapters/jj.py) passes the contract ([mapping](../ADAPTER.md#jujutsu-mapping)); reproduce it on another host or challenge a choice. Use a Git-backed repository first. Conflicts live inside commits, so show that an unresolved commit can never be published. Check how concurrent operations in the operation log affect `publish`.
 
 ## C2 Pijul
 

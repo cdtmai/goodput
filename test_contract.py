@@ -2,14 +2,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from adapters import CHALLENGERS
+from adapters import CHALLENGERS, jj
 from queue_run import replay, POLICIES
 from vcs import BACKENDS, backend
+
+# jj is tested only where it is installed; CI installs it.
+INSTALLED = [name for name in BACKENDS if name != "jj" or jj.executable()]
 
 
 class BackendContract(unittest.TestCase):
     def test_unimplemented_challengers_cannot_be_measured(self):
-        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","jj","oak","pijul","sapling"])
+        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak","pijul","sapling"])
         for name in CHALLENGERS:
             with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
                 self.assertNotIn(name, BACKENDS)
@@ -18,7 +21,7 @@ class BackendContract(unittest.TestCase):
                     backend(name,Path(tmp),"pooled")
 
     def test_publication_and_recovery(self):
-        for engine in BACKENDS:
+        for engine in INSTALLED:
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
                 v = backend(engine,Path(tmp),"pooled")
                 v.init_repo()
@@ -42,7 +45,7 @@ class BackendContract(unittest.TestCase):
                 self.assertEqual((v.main/"file").read_text(),"left\n")
 
     def test_shared_oracle(self):
-        for engine in BACKENDS:
+        for engine in INSTALLED:
             for policy in POLICIES:
                 for mode, expected in (("semantic",7),("textual",10)):
                     with self.subTest(engine=engine,policy=policy,mode=mode):
