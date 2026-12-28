@@ -42,7 +42,7 @@ The [adapter](../adapters/jj.py) passes the contract, publishing through a Git r
 
 [Install](https://pijul.org/manual/installing.html) · executable `pijul`
 
-Pijul records patches, not snapshots. Define what identifies a verified state, and whether applying patches in either order gives the same files. It is not Git-compatible, so time any export.
+A first [mapping](../docs/pijul/MAPPING.md) found no way to publish only if `main` is unchanged; reproduce or challenge it. Pijul records patches, not snapshots. Define what identifies a verified state, and whether applying patches in either order gives the same files. It is not Git-compatible, so time any export.
 
 ## C3 GitButler
 
