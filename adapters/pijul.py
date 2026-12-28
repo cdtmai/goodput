@@ -8,6 +8,9 @@ Publication is weaker than Git's. Pijul has no conditional apply that we found
 resulting state. That is atomic only among writers that take the lock. A writer running
 pijul directly is merged in: publish() then raises, but `main` has already changed.
 
+The parent check is weaker too. A Pijul state has no parent, so the adapter records it, and
+it holds only while nobody else writes to a workspace during commit().
+
 Store access is serialised by the same lock, and every refresh is a new clone, so timings
 reflect this adapter as much as Pijul. Set PIJUL_BIN to use a pijul that is not on PATH.
 
@@ -29,7 +32,8 @@ NAME = "pijul"
 EXECUTABLE = "pijul"
 INSTALL_URL = "https://pijul.org/manual/installing.html"
 CAPABILITIES = {"implemented": True, "task": "C2",
-                "atomic_publish": "cooperative lock; not a native compare-and-swap"}
+                "atomic_publish": "cooperative lock; not a native compare-and-swap",
+                "parent_check": "adapter record; assumes no other workspace writer"}
 _setup, _identity = threading.Lock(), {}
 
 

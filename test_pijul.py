@@ -99,6 +99,25 @@ class Pijul(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "outside the adapter"):
             self.v.commit(ws, "second")
 
+    def test_the_gap_a_change_recorded_during_commit_is_not_detected(self):
+        """Only cooperating writers: the check and the record are separate steps."""
+        ws = self.v.create_workspace(0)
+        run = self.v.pijul
+
+        def rival_first(cwd, *args):
+            if args[0] == "record":
+                self.v.pijul = run
+                (ws / "other").write_text("base\nby hand\n")
+                run(ws, "record", "-a", "-m", "by hand")
+                (ws / "file").write_text("base\nthrough the adapter\n")
+            return run(cwd, *args)
+
+        self.v.pijul = rival_first
+        revision = self.v.commit(ws, "candidate")
+        self.assertTrue(self.v.publish(ws, revision, self.base, revision))
+        self.v.audit(revision, revision)
+        self.assertEqual((self.v.main / "other").read_text(), "base\nby hand\n")
+
     def test_copy_modes_are_unsupported(self):
         for mode in ("clone", "reflink"):
             with self.subTest(mode=mode), self.assertRaises(NotImplementedError):
