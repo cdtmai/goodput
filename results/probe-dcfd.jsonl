@@ -1,0 +1,16 @@
+{"pair": 0, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:37:51+00:00", "load_before": 21.1, "errors": 0, "kinds": [], "maintenance_children": {}}
+{"pair": 0, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:38:08+00:00", "load_before": 22.1, "errors": 0, "kinds": [], "maintenance_children": {"maintenance run": 4001, "repack": 30}}
+{"pair": 1, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:38:24+00:00", "load_before": 21.7, "errors": 0, "kinds": [], "maintenance_children": {"maintenance run": 4001, "repack": 22}}
+{"pair": 1, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:38:37+00:00", "load_before": 22.0, "errors": 0, "kinds": [], "maintenance_children": {}}
+{"pair": 2, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:38:46+00:00", "load_before": 19.5, "errors": 0, "kinds": [], "maintenance_children": {}}
+{"pair": 2, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:38:55+00:00", "load_before": 18.0, "errors": 0, "kinds": [], "maintenance_children": {"maintenance run": 4001, "repack": 22}}
+{"pair": 3, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:39:13+00:00", "load_before": 22.2, "errors": 0, "kinds": [], "maintenance_children": {"maintenance run": 4001, "repack": 20}}
+{"pair": 3, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:39:24+00:00", "load_before": 20.6, "errors": 0, "kinds": [], "maintenance_children": {}}
+{"pair": 4, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:39:46+00:00", "load_before": 26.8, "errors": 0, "kinds": [], "maintenance_children": {}}
+{"pair": 4, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:40:04+00:00", "load_before": 30.2, "errors": 1, "kinds": [["error: unable to create temporary file: Invalid argument", 1]], "maintenance_children": {"maintenance run": 4000, "repack": 22}}
+{"pair": 5, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:40:18+00:00", "load_before": 30.0, "errors": 0, "kinds": [], "maintenance_children": {"maintenance run": 4001, "repack": 23}}
+{"pair": 5, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:40:33+00:00", "load_before": 29.9, "errors": 0, "kinds": [], "maintenance_children": {}}
+{"pair": 6, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:40:45+00:00", "load_before": 26.8, "errors": 0, "kinds": [], "maintenance_children": {}}
+{"pair": 6, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:40:58+00:00", "load_before": 27.3, "errors": 0, "kinds": [], "maintenance_children": {"maintenance run": 4001, "repack": 22}}
+{"pair": 7, "config": "default", "commits": 4000, "start_utc": "2026-12-28T05:41:22+00:00", "load_before": 39.8, "errors": 0, "kinds": [], "maintenance_children": {"maintenance run": 4001, "repack": 22}}
+{"pair": 7, "config": "auto off", "commits": 4000, "start_utc": "2026-12-28T05:41:42+00:00", "load_before": 38.0, "errors": 0, "kinds": [], "maintenance_children": {}}
