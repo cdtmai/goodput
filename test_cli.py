@@ -2,8 +2,10 @@ import contextlib
 import io
 import json
 import runpy
+import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import goodput
 
@@ -35,14 +37,25 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(summary["throughput_attempts_per_s"], len(record["events"]) / record["active_s"])
         self.assertEqual(summary["goodput_tasks_per_s"], record["verified"] / record["active_s"])
 
-    def test_doctor_reports_what_each_git_version_can_run(self):
-        for output, expected in (("git version 2.55.0", "runnable backend"),
-                                 ("git version 2.40.0", "runnable backend"),
-                                 ("git version 2.39.5 (Apple Git-154)", "serial queue only"),
-                                 ("git version 2.27.0", "too old"),
-                                 ("unexpected", "not recognised")):
+    def test_doctor_reports_what_each_git_version_should_run(self):
+        for output, usable, expected in (
+                ("git version 2.55.0", True, "full suite expected"),
+                ("git version 2.40.0", True, "full suite expected"),
+                ("git version 2.39.5 (Apple Git-154)", True, "serial queue expected"),
+                ("git version 2.27.0", False, "too old"),
+                ("unexpected 9.9", False, "not recognised")):
             with self.subTest(output=output):
-                self.assertIn(expected, goodput.git_status(output))
+                ok, note = goodput.git_status(output)
+                self.assertEqual(ok, usable)
+                self.assertIn(expected, note)
+
+    def test_doctor_fails_when_git_is_not_usable(self):
+        for returncode, stdout in ((1, "git version 2.55.0"), (0, "git version 2.27.0"), (0, "")):
+            result = subprocess.CompletedProcess([], returncode, stdout, "")
+            with self.subTest(returncode=returncode, stdout=stdout), \
+                    mock.patch("goodput.shutil.which", return_value="git"), \
+                    mock.patch("goodput.subprocess.run", return_value=result):
+                self.assertEqual(run("doctor")[0], 1)
 
     def test_unsupported_cells_are_not_measured(self):
         for argv in (["--engine", "jj"], ["--repo-size", "large"], ["--agents", "1000"]):

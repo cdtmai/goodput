@@ -27,7 +27,7 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 
 ## What is already done
 
-[`goodput.py`](goodput.py) runs one cell of the matrix, and [case 001](cases/001-timeout-unit-mismatch/README.md) is a worked failure to copy. The repository runs local Git replays, counts verified landings and checks the final branch. The [packing experiments](docs/pilot/PACKING.md) and [timing analysis](docs/pilot/REVIEW.md) are the reference. Preserve their raw files. The 30 tests cover the current implementation. They provide no evidence about a backend that has yet to be registered.
+[`goodput.py`](goodput.py) runs one cell of the matrix, and [case 001](cases/001-timeout-unit-mismatch/README.md) is a worked failure to copy. The repository runs local Git replays, counts verified landings and checks the final branch. The [packing experiments](docs/pilot/PACKING.md) and [timing analysis](docs/pilot/REVIEW.md) are the reference. Preserve their raw files. The 31 tests cover the current implementation. They provide no evidence about a backend that has yet to be registered.
 
 ## Pick one deliverable
 

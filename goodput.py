@@ -21,24 +21,31 @@ class Unsupported(Exception):
 
 
 def git_status(version_output):
-    """Describe what the installed Git can run, from `git --version` output."""
-    match = re.search(r"(\d+)\.(\d+)", version_output)
+    """Return (usable, note) from `git --version` output. Nothing is probed."""
+    match = re.search(r"git version (\d+)\.(\d+)", version_output)
     if not match:
-        return "version not recognised"
+        return False, "version not recognised"
     version = int(match[1]), int(match[2])
     if version >= (2, 40):
-        return f"{version[0]}.{version[1]} runnable backend"
-    if version >= (2, 28):
-        return f"{version[0]}.{version[1]} demo and serial queue only; packing tests need 2.40+"
-    return f"{version[0]}.{version[1]} too old: need 2.40+"
+        expected = "full suite expected to run"
+    elif version >= (2, 28):
+        expected = "demo and serial queue expected to run; packing tests need 2.40+"
+    else:
+        return False, f"{version[0]}.{version[1]} too old: need 2.40+"
+    return True, f"{version[0]}.{version[1]} by version number: {expected}"
 
 
 def doctor():
     print(f"Python {platform.python_version()} ({'ok' if sys.version_info >= (3, 10) else 'need 3.10+'})")
     git = shutil.which("git")
+    usable = False
     if git:
-        output = subprocess.run([git, "--version"], capture_output=True, text=True).stdout
-        print(f"git        {git_status(output)}")
+        result = subprocess.run([git, "--version"], capture_output=True, text=True)
+        if result.returncode:
+            note = f"`git --version` failed with exit code {result.returncode}"
+        else:
+            usable, note = git_status(result.stdout)
+        print(f"git        {note}")
     else:
         print("git        MISSING")
     for name, module in CHALLENGERS.items():
@@ -46,7 +53,7 @@ def doctor():
         print(f"{name:<10} {found:<8} adapter not implemented ({module.CAPABILITIES['task']}); "
               f"`{module.EXECUTABLE}`: {module.INSTALL_URL}")
     print("A found program is matched by name only. Check that it is the tool you expect.")
-    return 0 if git else 1
+    return 0 if usable else 1
 
 
 def demo():

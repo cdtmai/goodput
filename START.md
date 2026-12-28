@@ -12,7 +12,7 @@ python3 --version && git --version
 python3 -m unittest -v
 ```
 
-Expect `Ran 30 tests` and `OK`. The tests create temporary repositories and need no credentials. To contribute without write access, fork first and clone your fork.
+Expect `Ran 31 tests` and `OK`. The tests create temporary repositories and need no credentials. To contribute without write access, fork first and clone your fork.
 
 ## 2. See a failure that Git does not (5 minutes)
 
