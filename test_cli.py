@@ -35,6 +35,15 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(summary["throughput_attempts_per_s"], len(record["events"]) / record["active_s"])
         self.assertEqual(summary["goodput_tasks_per_s"], record["verified"] / record["active_s"])
 
+    def test_doctor_reports_what_each_git_version_can_run(self):
+        for output, expected in (("git version 2.55.0", "runnable backend"),
+                                 ("git version 2.40.0", "runnable backend"),
+                                 ("git version 2.39.5 (Apple Git-154)", "serial queue only"),
+                                 ("git version 2.27.0", "too old"),
+                                 ("unexpected", "not recognised")):
+            with self.subTest(output=output):
+                self.assertIn(expected, goodput.git_status(output))
+
     def test_unsupported_cells_are_not_measured(self):
         for argv in (["--engine", "jj"], ["--repo-size", "large"], ["--agents", "1000"]):
             with self.subTest(argv=argv):

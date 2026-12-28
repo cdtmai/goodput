@@ -2,7 +2,9 @@
 import argparse
 import json
 import platform
+import re
 import shutil
+import subprocess
 import sys
 
 from adapters import CHALLENGERS
@@ -18,10 +20,27 @@ class Unsupported(Exception):
     """The requested cell cannot be measured. It is unknown, not passed."""
 
 
+def git_status(version_output):
+    """Describe what the installed Git can run, from `git --version` output."""
+    match = re.search(r"(\d+)\.(\d+)", version_output)
+    if not match:
+        return "version not recognised"
+    version = int(match[1]), int(match[2])
+    if version >= (2, 40):
+        return f"{version[0]}.{version[1]} runnable backend"
+    if version >= (2, 28):
+        return f"{version[0]}.{version[1]} demo and serial queue only; packing tests need 2.40+"
+    return f"{version[0]}.{version[1]} too old: need 2.40+"
+
+
 def doctor():
     print(f"Python {platform.python_version()} ({'ok' if sys.version_info >= (3, 10) else 'need 3.10+'})")
     git = shutil.which("git")
-    print(f"git        {'found' if git else 'MISSING'}    runnable backend")
+    if git:
+        output = subprocess.run([git, "--version"], capture_output=True, text=True).stdout
+        print(f"git        {git_status(output)}")
+    else:
+        print("git        MISSING")
     for name, module in CHALLENGERS.items():
         found = "found" if shutil.which(module.EXECUTABLE) else "missing"
         print(f"{name:<10} {found:<8} adapter not implemented ({module.CAPABILITIES['task']}); "
