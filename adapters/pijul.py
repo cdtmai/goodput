@@ -78,6 +78,10 @@ class PijulBackend:
         self.root, self.mode = root, mode
         self.main, self.store = root / "main", root / "store"
         self.env = identity(self.exe)
+        # A Pijul state is a set of changes and has no parent, so the adapter records the
+        # state each revision was built on. `at` is where each checkout currently starts.
+        self.at, self.parents = {}, root / "parents"
+        self.parents.mkdir(exist_ok=True)
         self.version = (self.pijul(root, "--version").strip() +
                         " (clone per refresh; publication by cooperative lock, not compare-and-swap)")
 
@@ -112,6 +116,7 @@ class PijulBackend:
         with self.lock():
             self.pijul(self.root, "clone", "--channel", revision, str(self.store), str(destination))
         (destination / ".ignore").unlink(missing_ok=True)
+        self.at[destination] = revision
 
     def init_repo(self):
         self.pijul(self.root, "init", str(self.main))
@@ -126,6 +131,7 @@ class PijulBackend:
         self.pijul(self.root, "clone", str(self.main), str(self.store))
         (self.store / ".ignore").unlink(missing_ok=True)
         self.pijul(self.store, "fork", self.base)
+        self.at[self.main] = self.base
         return self.base
 
     def create_workspace(self, wid):
@@ -146,6 +152,10 @@ class PijulBackend:
                        "--to-channel", revision, "-a", "--no-notify")
             if self.state(self.store, revision) != revision:
                 raise RuntimeError("store channel differs from the recorded state")
+            if revision != self.at[ws]:
+                with open(self.parents / revision, "a") as handle:
+                    handle.write(self.at[ws] + "\n")
+                self.at[ws] = revision
         return revision
 
     def assemble(self, parent, changes):
@@ -182,12 +192,13 @@ class PijulBackend:
     def publish(self, ws, revision, expected, tree):
         if revision != tree:
             raise RuntimeError("unverified tree")
+        built_on = self.parents / revision
+        if not built_on.exists() or expected not in built_on.read_text().split():
+            raise RuntimeError("wrong parent: the revision was not built on the expected state")
         with self.lock():
             if self._head() != expected:
                 return False
             have, want = self.hashes("main"), self.hashes(revision)
-            if not set(have) <= set(want):
-                raise RuntimeError("wrong parent")
             missing = [h for h in want if h not in set(have)]
             self.pijul(self.store, "apply", "--channel", "main", *missing)
             if self._head() != revision:

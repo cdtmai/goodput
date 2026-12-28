@@ -77,6 +77,18 @@ class Pijul(unittest.TestCase):
             self.v.publish(left, a, self.base, a)
         self.assertNotIn(self.v._head(), (self.base, a, b))
 
+    def test_only_a_direct_child_of_expected_is_published(self):
+        ws, first = self.edit(0, "file")
+        with (ws / "other").open("a") as handle:
+            handle.write("second\n")
+        second = self.v.commit(ws, "second")
+        for instance in (self.v, backend("pijul", self.v.root, "pooled")):
+            with self.assertRaisesRegex(RuntimeError, "wrong parent"):
+                instance.publish(ws, second, self.base, second)
+        self.assertEqual(self.v._head(), self.base)
+        self.assertTrue(self.v.publish(ws, first, self.base, first))
+        self.assertTrue(self.v.publish(ws, second, first, second))
+
     def test_copy_modes_are_unsupported(self):
         for mode in ("clone", "reflink"):
             with self.subTest(mode=mode), self.assertRaises(NotImplementedError):

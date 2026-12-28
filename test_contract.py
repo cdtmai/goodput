@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from adapters import CHALLENGERS, jj, pijul
-from queue_run import replay, POLICIES
+from queue_run import replay, storage, POLICIES
 from vcs import BACKENDS, backend
 from workload import fixture, verify
 
@@ -134,6 +134,19 @@ class BackendContract(unittest.TestCase):
                 self.assertEqual(len(results["git"][0]),6 if conflict_mode=="none" else 3)
                 for engine,result in results.items():
                     self.assertEqual(result,results["git"],engine)
+
+    def test_project_folders_are_not_counted_as_metadata(self):
+        def blocks(*names):
+            return sum((root/n).lstat().st_blocks*512 for n in names)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("main/store/data","main/parents/data","store/data"):
+                (root/name).parent.mkdir(parents=True,exist_ok=True)
+                (root/name).write_bytes(b"x"*4096)
+            self.assertEqual(storage(root),dict(
+                metadata=blocks("store","store/data"), caches=0,
+                files=blocks("main","main/store","main/store/data","main/parents","main/parents/data")))
 
     def test_shared_oracle(self):
         for engine in INSTALLED:
