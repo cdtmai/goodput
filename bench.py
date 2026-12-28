@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter as clock
 
-from vcs import backend, BACKENDS
+from vcs import backend, limits, BACKENDS
 from workload import fixture, verify, quantile
 
 
@@ -102,5 +102,6 @@ if __name__ == "__main__":
                     record = run(mode, workload, n, a.seed,a.engine)
                 except Exception as err:
                     record = dict(backend=a.engine,mode=mode, workload=workload, workers=n, seed=a.seed,
-                                  valid=False, error=str(err) or type(err).__name__)
+                                  valid=False, error=str(err) or type(err).__name__,
+                                  limits=limits(a.engine))
                 print(json.dumps(record), flush=True)

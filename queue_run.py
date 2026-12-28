@@ -11,7 +11,7 @@ from pathlib import Path
 from time import perf_counter as clock, sleep
 
 from packing import domain, incompatible, extend
-from vcs import backend, BACKENDS
+from vcs import backend, limits, BACKENDS
 from workload import fixture, verify, quantile
 
 POLICIES = ("serial_queue","optimistic_rebase","batched_queue")
@@ -345,5 +345,6 @@ if __name__=="__main__":
             try:
                 result = replay(mode,policy=policy,**args)
             except Exception as exc:
-                result = dict(valid=False,unsupported=isinstance(exc,NotImplementedError),error=str(exc))
+                result = dict(valid=False,unsupported=isinstance(exc,NotImplementedError),error=str(exc),
+                              limits=limits(args["engine"]))
             print(json.dumps(dict(mode=mode,policy=policy,**args,**result)),flush=True)
