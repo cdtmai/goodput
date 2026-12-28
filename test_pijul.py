@@ -89,6 +89,16 @@ class Pijul(unittest.TestCase):
         self.assertTrue(self.v.publish(ws, first, self.base, first))
         self.assertTrue(self.v.publish(ws, second, first, second))
 
+    def test_a_change_recorded_outside_the_adapter_is_refused(self):
+        ws = self.v.create_workspace(0)
+        with (ws / "file").open("a") as handle:
+            handle.write("recorded by hand\n")
+        self.v.pijul(ws, "record", "-a", "-m", "by hand")
+        with (ws / "other").open("a") as handle:
+            handle.write("then through the adapter\n")
+        with self.assertRaisesRegex(RuntimeError, "outside the adapter"):
+            self.v.commit(ws, "second")
+
     def test_copy_modes_are_unsupported(self):
         for mode in ("clone", "reflink"):
             with self.subTest(mode=mode), self.assertRaises(NotImplementedError):
