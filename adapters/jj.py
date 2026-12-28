@@ -1,8 +1,9 @@
 """Jujutsu backend (task C1): Git object store, not colocated, one `jj workspace` per worker.
 
 jj has no compare-and-swap for a bookmark. Two writers that start from the same operation
-both succeed and leave `main` conflicted, so publish() holds its own lock. That is atomic
-among the threads of one runner only, not against other processes. Each jj command is a
+both succeed and leave `main` conflicted, so publish() takes a file lock in the repository.
+That is atomic among all writers that publish through this adapter, in any process. A writer
+running jj directly ignores the lock; Git's update-ref has no such gap. Each jj command is a
 new process, so timings include process startup.
 
 Set JJ_BIN to use a jj that is not on PATH.
@@ -11,7 +12,7 @@ import os
 import re
 import shutil
 import subprocess
-import threading
+from contextlib import contextmanager
 
 NAME = "jj"
 EXECUTABLE = "jj"
@@ -43,7 +44,6 @@ class JujutsuBackend:
         self.root, self.mode = root, mode
         self.main = root / "main"
         self.env = environment()
-        self.lock = threading.Lock()
         self.version = self.jj(root, "--version").stdout.strip() + " (Git store, not colocated)"
 
     def run(self, args, cwd, label):
@@ -121,14 +121,25 @@ class JujutsuBackend:
             raise RuntimeError(f"main is conflicted or missing: {head}")
         return head[0]
 
+    @contextmanager
+    def publication_lock(self):
+        """Exclusive across instances, threads and processes; freed if the holder dies."""
+        import fcntl  # POSIX only; imported here so the Git backend loads without it.
+        with open(self.main / ".jj" / "goodput-publish.lock", "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            yield
+
     def publish(self, ws, revision, expected, tree):
         facts = self.query(revision, 'parents.map(|c| c.commit_id()).join(",") ++ " " ++ conflict')
         if facts != f"{expected} false" or self._tree(revision) != tree:
             raise RuntimeError("wrong parent, unresolved conflict or unverified tree")
-        with self.lock:
+        with self.publication_lock():
             if self._head() != expected:
                 return False
             self.jj(self.main, "--ignore-working-copy", "bookmark", "set", "main", "-r", revision)
+            # A writer outside the lock can still interfere: never credit that publication.
+            if self._head() != revision:
+                raise RuntimeError("main moved during publication")
         return True
 
     def audit(self, head, tree):

@@ -6,7 +6,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Added
 
-- A Jujutsu backend (`--engine jj`) that passes the shared contract, with its own tests; CI installs a pinned jj. No comparison with Git has been recorded yet.
+- A Jujutsu backend (`--engine jj`) that passes the shared contract when every writer publishes through it (jj itself has no compare-and-swap), with its own tests; CI installs a pinned jj. No comparison with Git has been recorded yet.
 - This changelog.
 - A progress table, a navigation guide and three charts in the README, rebuilt from committed records by `charts.py`.
 
