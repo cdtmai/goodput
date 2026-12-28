@@ -13,7 +13,7 @@ python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Expect three tests and `['git', 'jj']`; the jj cases run only where jj is installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
+Expect `OK` and `['git', 'jj']`; the jj cases run only where jj is installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
 
 ## Mapping checklist
 
