@@ -3,15 +3,19 @@
     python3 matched.py run OUT.jsonl
     python3 matched.py summary OUT.jsonl
 
+run needs a clean Git clone, so that the recorded commit is the code that ran.
+
 Runs are sequential and the engine order is reversed on every other seed. jj results are a
 hybrid, jj workspaces with Git publication (ADAPTER.md), and compare this adapter rather
 than jj itself. Each record also holds calls and time for each backend operation; time is
-summed over concurrent workers, so it can exceed the run's wall time.
+summed over concurrent workers, so it can exceed the run's wall time. Calls are backend
+operations, not processes, and the timings include the wrappers' own unmeasured overhead.
 """
 import argparse
 import itertools
 import json
 import os
+import platform
 import subprocess
 import threading
 from datetime import datetime, timezone
@@ -20,6 +24,7 @@ from statistics import median
 from time import perf_counter as clock
 
 import queue_run
+from adapters import jj
 
 ENGINES, MODES, WORKERS = ("git", "jj"), ("pooled", "cold"), (10, 20)
 POLICIES, SEEDS = ("serial_queue", "batched_queue"), (1, 2, 3, 4)
@@ -73,15 +78,32 @@ def trial(options):
     return dict(options, operations=totals, **record)
 
 
+def output(*command):
+    return subprocess.run(command, cwd=Path(__file__).parent, capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def provenance():
+    """What ran and where. Refuse code that no commit holds."""
+    changed = output("git", "status", "--porcelain", "--untracked-files=all")
+    if changed:
+        raise SystemExit(f"commit or remove these before recording runs:\n{changed}")
+    exe = jj.executable()
+    return dict(source=output("git", "rev-parse", "HEAD"),
+                git_version=output("git", "--version"),
+                jj_version=output(exe, "--version") if exe else None,
+                python=platform.python_version(), platform=platform.platform(),
+                machine=platform.machine(), cpus=os.cpu_count())
+
+
 def run(path, trials=None):
-    source = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
-                            capture_output=True, text=True, check=True).stdout.strip()
+    host = provenance()
     with open(path, "x") as out:
         for index, options in enumerate(trials or cells()):
             start = datetime.now(timezone.utc).isoformat(timespec="seconds")
             load = os.getloadavg()
             record = trial(options)
-            record.update(run_index=index, source=source, start_utc=start,
+            record.update(run_index=index, **host, start_utc=start,
                           load_before=load, load_after=os.getloadavg())
             out.write(json.dumps(record) + "\n")
             out.flush()
@@ -89,16 +111,30 @@ def run(path, trials=None):
 
 
 def summary(rows):
-    """One line per cell and engine. Invalid runs are counted, never averaged in."""
-    lines = ["workers mode policy engine valid/runs verified tasks/s tasks/s_with_setup setup_s"]
-    groups = {}
+    """Compare only complete pairs, so both engines are summarised over the same seeds."""
+    cells_ = {}
     for r in rows:
-        groups.setdefault((r["workers"], r["mode"], r["policy"], r["engine"]), []).append(r)
-    for key, group in sorted(groups.items()):
-        valid = [r for r in group if r["valid"]]
-        values = [f"{median(r[name] for r in valid):.3f}" if valid else "-"
-                  for name in ("verified", "active_tasks_s", "inclusive_tasks_s", "setup_s")]
-        lines.append(" ".join(map(str, [*key, f"{len(valid)}/{len(group)}", *values])))
+        pair = cells_.setdefault((r["workers"], r["mode"], r["policy"]), {}).setdefault(r["seed"], {})
+        if r["engine"] in pair:
+            raise ValueError("the same run appears twice")
+        pair[r["engine"]] = r
+    lines = ["workers mode policy engine pairs verified tasks/s tasks/s_with_setup setup_s"]
+    left_out = []
+    for key, seeds in sorted(cells_.items()):
+        complete = []
+        for seed, pair in sorted(seeds.items()):
+            why = [f"{e} missing" if e not in pair else f"{e} {'unsupported' if pair[e].get('unsupported') else 'invalid'}"
+                   for e in ENGINES if e not in pair or not pair[e]["valid"]]
+            if why:
+                left_out.append(" ".join(map(str, [*key, f"seed={seed}:", ", ".join(why)])))
+            else:
+                complete.append(pair)
+        for engine in ENGINES:
+            values = [f"{median(p[engine][name] for p in complete):.3f}" if complete else "-"
+                      for name in ("verified", "active_tasks_s", "inclusive_tasks_s", "setup_s")]
+            lines.append(" ".join(map(str, [*key, engine, f"{len(complete)}/{len(seeds)}", *values])))
+    if left_out:
+        lines += ["", "Left out of the medians:", *left_out]
     return "\n".join(lines)
 
 
