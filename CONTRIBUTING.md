@@ -37,6 +37,10 @@ git diff --check
 
 Stage only the intended files, review `git diff --cached`, commit and push your branch to your fork or authorised remote. Open a pull request against the project's main branch. Link the task and include your command, observed output, uncertainty and the decision this informs. A documentation fix needs a reader check, not a performance study.
 
+## Keep the changelog
+
+Every pull request that changes results, behaviour, method or a decision adds a line to [CHANGELOG.md](CHANGELOG.md) under **Unreleased**. Write it for someone outside the project, and leave out private details.
+
 ## Review a contribution
 
 - **Research.** Can another person reproduce it from a clean checkout? Are the control, changed variable, failures and operator constraint visible? Separate observations from interpretation. Keep negative results.
