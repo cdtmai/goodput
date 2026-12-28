@@ -7,6 +7,7 @@ from typing import Protocol
 
 from adapters import CHALLENGERS
 from adapters.jj import JujutsuBackend
+from adapters.pijul import PijulBackend
 
 
 class VCSBackend(Protocol):
@@ -135,7 +136,7 @@ class GitBackend:
             raise RuntimeError("unverified canonical main")
 
 
-BACKENDS = {"git": GitBackend, "jj": JujutsuBackend}
+BACKENDS = {"git": GitBackend, "jj": JujutsuBackend, "pijul": PijulBackend}
 
 
 def backend(name, root, mode) -> VCSBackend:

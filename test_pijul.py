@@ -1,0 +1,87 @@
+import tempfile
+import threading
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from adapters import pijul
+from vcs import backend
+
+
+@unittest.skipUnless(pijul.executable(), "pijul is not installed")
+class Pijul(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.v = backend("pijul", Path(tmp.name), "pooled")
+        self.v.init_repo()
+        for name in ("file", "other"):
+            (self.v.main / name).write_text("base\n")
+        self.base = self.v.snapshot()
+
+    def edit(self, wid, name):
+        ws = self.v.create_workspace(wid)
+        with (ws / name).open("a") as handle:
+            handle.write(f"task {wid}\n")
+        return ws, self.v.commit(ws, f"task-{wid}")
+
+    def raw_apply(self, revision):
+        """A writer using pijul directly: it applies to main without the adapter's lock."""
+        have = set(self.v.hashes("main"))
+        missing = [h for h in self.v.hashes(revision) if h not in have]
+        self.v.pijul(self.v.store, "apply", "--channel", "main", *missing)
+
+    def test_refresh_discards_scratch_files_and_recorded_changes(self):
+        ws, _ = self.edit(0, "file")
+        (ws / "extra").write_text("scratch\n")
+        self.v.refresh(ws, self.base)
+        self.assertEqual((ws / "file").read_text(), "base\n")
+        self.assertFalse((ws / "extra").exists())
+
+    def test_independent_instances_publish_once(self):
+        rivals = [self.edit(i, name) for i, name in enumerate(("file", "other"))]
+        instances = [self.v, backend("pijul", self.v.root, "pooled")]
+        start = threading.Barrier(2, timeout=60)
+
+        def publish(i):
+            start.wait()
+            ws, revision = rivals[i]
+            return instances[i].publish(ws, revision, self.base, revision)
+
+        with ThreadPoolExecutor(2) as pool:
+            won = list(pool.map(publish, range(2)))
+        self.assertEqual(sorted(won), [False, True])
+        self.assertEqual(self.v._head(), rivals[won.index(True)][1])
+
+    def test_a_raw_writer_before_the_comparison_wins(self):
+        left, a = self.edit(0, "file")
+        _, b = self.edit(1, "other")
+        self.raw_apply(b)
+        self.assertFalse(self.v.publish(left, a, self.base, a))
+        self.assertEqual(self.v._head(), b)
+
+    def test_the_gap_a_raw_writer_after_the_comparison_is_merged_in(self):
+        """Not atomic: the call raises, but main already holds a state nobody verified."""
+        left, a = self.edit(0, "file")
+        _, b = self.edit(1, "other")
+        run = self.v.pijul
+
+        def rival_first(cwd, *args):
+            if args[0] == "apply":
+                self.v.pijul = run
+                self.raw_apply(b)
+            return run(cwd, *args)
+
+        self.v.pijul = rival_first
+        with self.assertRaisesRegex(RuntimeError, "unverified state"):
+            self.v.publish(left, a, self.base, a)
+        self.assertNotIn(self.v._head(), (self.base, a, b))
+
+    def test_copy_modes_are_unsupported(self):
+        for mode in ("clone", "reflink"):
+            with self.subTest(mode=mode), self.assertRaises(NotImplementedError):
+                backend("pijul", self.v.root, mode)
+
+
+if __name__ == "__main__":
+    unittest.main()
