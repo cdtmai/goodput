@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Protocol
 
 from adapters import CHALLENGERS
+from adapters.jj import JujutsuBackend
 
 
 class VCSBackend(Protocol):
@@ -134,7 +135,7 @@ class GitBackend:
             raise RuntimeError("unverified canonical main")
 
 
-BACKENDS = {"git": GitBackend}
+BACKENDS = {"git": GitBackend, "jj": JujutsuBackend}
 
 
 def backend(name, root, mode) -> VCSBackend:

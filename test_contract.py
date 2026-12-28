@@ -1,15 +1,21 @@
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from adapters import CHALLENGERS
+from adapters import CHALLENGERS, jj
 from queue_run import replay, POLICIES
 from vcs import BACKENDS, backend
+from workload import fixture, verify
+
+# jj is tested only where it is installed; CI installs it.
+INSTALLED = [name for name in BACKENDS if name != "jj" or jj.executable()]
 
 
 class BackendContract(unittest.TestCase):
     def test_unimplemented_challengers_cannot_be_measured(self):
-        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","jj","oak","pijul","sapling"])
+        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak","pijul","sapling"])
         for name in CHALLENGERS:
             with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
                 self.assertNotIn(name, BACKENDS)
@@ -18,7 +24,7 @@ class BackendContract(unittest.TestCase):
                     backend(name,Path(tmp),"pooled")
 
     def test_publication_and_recovery(self):
-        for engine in BACKENDS:
+        for engine in INSTALLED:
             with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
                 v = backend(engine,Path(tmp),"pooled")
                 v.init_repo()
@@ -41,8 +47,95 @@ class BackendContract(unittest.TestCase):
                 v.audit(a,tree)
                 self.assertEqual((v.main/"file").read_text(),"left\n")
 
+    def repository(self, engine):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        v = backend(engine,Path(tmp.name),"pooled")
+        v.init_repo()
+        (v.main/"file").write_text("base\n")
+        return v, v.snapshot()
+
+    def candidate(self, v, wid, name, text):
+        ws = v.create_workspace(wid)
+        (ws/name).write_text(text)
+        return ws, v.commit(ws,name), v.tree(ws)
+
+    def test_uncommitted_changes_cannot_be_verified(self):
+        for engine in INSTALLED:
+            for name in ("file","untracked"):
+                with self.subTest(engine=engine, name=name):
+                    v,_ = self.repository(engine)
+                    ws = v.create_workspace(0)
+                    (ws/name).write_text("dirty\n")
+                    with self.assertRaises(RuntimeError):
+                        v.tree(ws)
+
+    def test_competing_publications_advance_main_once(self):
+        for engine in INSTALLED:
+            with self.subTest(engine=engine):
+                v,base = self.repository(engine)
+                rivals = [self.candidate(v,i,"file",f"rival {i}\n") for i in range(4)]
+                start = threading.Barrier(len(rivals),timeout=60)
+
+                def publish(rival):
+                    ws,revision,tree = rival
+                    start.wait()
+                    return v.publish(ws,revision,base,tree)
+
+                with ThreadPoolExecutor(len(rivals)) as pool:
+                    won = list(pool.map(publish,rivals))
+                self.assertEqual(sum(won),1)
+                _,revision,tree = rivals[won.index(True)]
+                v.audit(revision,tree)
+
+    def test_audit_rejects_a_main_that_moved_or_differs(self):
+        for engine in INSTALLED:
+            with self.subTest(engine=engine):
+                v,base = self.repository(engine)
+                base_tree = v.tree(v.main)
+                ws,revision,tree = self.candidate(v,0,"file","next\n")
+                self.assertTrue(v.publish(ws,revision,base,tree))
+                for head,expected in ((base,base_tree),(revision,base_tree)):
+                    with self.assertRaises(RuntimeError):
+                        v.audit(head,expected)
+
+    def test_backends_reach_the_same_tasks_and_bytes(self):
+        """The same proposals in the same order, without the runner's timing."""
+        for kind,conflict_mode in (("independent","none"),("independent","textual"),("independent","semantic")):
+            results = {}
+            for engine in INSTALLED:
+                with tempfile.TemporaryDirectory() as tmp:
+                    v = backend(engine,Path(tmp),"pooled")
+                    v.init_repo()
+                    tasks = fixture(v.main,kind,6,1,conflict_mode,.0 if conflict_mode=="none" else .5)
+                    head = v.snapshot()
+                    proposals = []
+                    for i,(name,value) in enumerate(tasks):
+                        ws = v.create_workspace(i)
+                        with (ws/name).open("a") as f:
+                            f.write(value+"\n")
+                        proposals.append((ws,v.commit(ws,f"task-{i}")))
+                    landed, published = [], v.tree(v.main)
+                    for i,proposal in enumerate(proposals):
+                        if not v.assemble(head,[proposal]):
+                            continue
+                        revision = v.commit(v.main,f"land-{i}")
+                        tree = v.tree(v.main)
+                        if verify(v.main,[tasks[j] for j in landed+[i]])!="ok":
+                            continue
+                        self.assertTrue(v.publish(v.main,revision,head,tree))
+                        head, published = revision, tree
+                        landed.append(i)
+                    v.audit(head,published)
+                    files = {p.name:p.read_bytes() for p in v.main.iterdir() if p.is_file()}
+                    results[engine] = (landed,files)
+            with self.subTest(conflict_mode=conflict_mode):
+                self.assertEqual(len(results["git"][0]),6 if conflict_mode=="none" else 3)
+                for engine,result in results.items():
+                    self.assertEqual(result,results["git"],engine)
+
     def test_shared_oracle(self):
-        for engine in BACKENDS:
+        for engine in INSTALLED:
             for policy in POLICIES:
                 for mode, expected in (("semantic",7),("textual",10)):
                     with self.subTest(engine=engine,policy=policy,mode=mode):

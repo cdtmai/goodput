@@ -1,6 +1,6 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git is the only registered backend today. Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it under jj in BACKENDS and selects it with --engine jj. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git and [Jujutsu](adapters/jj.py) are registered. Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
 
 ## Contract
 
@@ -12,10 +12,19 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 - publish(ws, revision, expected, tree) checks the tested tree and parent. Atomically advance canonical main only if its current value equals expected. Return false for a stale parent and raise on other failures. Never credit a private head or a deferred conflict. Include required export work in the publication cost.
 - audit(head, tree) checks the canonical target and makes its exact contents available at main for final verification. The shared runner owns task truth, retry limits and timing.
 
+## Jujutsu mapping
+
+The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git object store that is not colocated, one `jj workspace` per worker, and the modes `cold`, `pooled`, `worktree` and `serial-setup`. `clone` and `reflink` are unsupported.
+
+- jj has no compare-and-swap for a bookmark, so canonical `main` is `refs/heads/main` in the backing Git store. `publish` moves it with `git update-ref <new> <expected>`, the same guarantee as the Git backend. jj bookmarks are not canonical, but they can be synchronised with the ref. A jj bookmark that was never imported does not move it. A jj user who runs `jj git import`, moves `main` and runs `jj git export` does move it, as any Git writer can; `publish` then returns false for the old parent. An export based on an older value of the ref is refused ([test_jj.py](test_jj.py)).
+- Timings are for a hybrid, jj workspaces with Git publication, and every comparison must say so. Publication cost is a Git ref update, not a jj operation. jj supplies the workspaces, commits and reassembly. Git is also required, for publication and for the verified tree identity.
+- Nothing is pushed to another repository, so no remote publication cost is measured.
+- Each operation is one or more `jj` processes. Timings include the adapter's choice of commands, not only jj.
+
 ## Before comparing numbers
 
 Run two disjoint changes, a linked pair, a deliberately stale publication and a wrong-tree candidate. Compare task IDs and final file contents, not backend-specific hashes. Validate the adapter under all policies it claims to support. Preserve failures. A local-only success cannot stand in for a remote publication measurement.
 
 The optimistic policy reconstructs a scripted edit after a stale rejection. This models the cost of checking a revised candidate. It does not run a specific product's rebase command or reproduce hosted branch protection.
 
-Run `python3 -m unittest -v test_contract` after registration. The tests iterate over registered backends in pooled mode. They check isolation, stale publication, wrong trees, conflict recovery and the shared semantic oracle. The full suite also contains Git-specific and historical evidence checks. Its test count alone cannot qualify a challenger. Use `python3 sweep.py load --engine jj` only after the adapter passes. Run the same delayed independent control with both engines using queue_run.py, --delay .05 and identical settings.
+Run `python3 -m unittest -v test_contract` after registration. The tests iterate over registered, installed backends in pooled mode. They check isolation, uncommitted changes, stale and competing publications, wrong trees, a moved main at audit, conflict recovery, the shared semantic oracle, and that the same proposals in the same order reach the same tasks and file bytes. The full suite also contains Git-specific and historical evidence checks. Its test count alone cannot qualify a challenger. Use `python3 sweep.py load --engine jj` only after the adapter passes. Run the same delayed independent control with both engines using queue_run.py, --delay .05 and identical settings.
