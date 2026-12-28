@@ -41,7 +41,7 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 | [B2](teams/B.md#b2-isolate-the-setup-failure) | In progress: Linux control pending | Reproduce or bound the worktree setup failure on another host | Done: [macOS, 5 to 50 workers](results/SETUP-dcfd.md). Wanted: a second host, then a trace of the file operations. |
 | [B3](teams/B.md#b3-check-the-proposed-combination) | Waiting on A2 for a real comparison | Test the combined candidate before full verification | Agree on the design with A now. Wait for A2 before drawing conclusions. |
 | [C1](teams/C.md#c1-jujutsu) | Adapter in; awaiting reproduction | Jujutsu: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
-| [C2](teams/C.md#c2-pijul) | Open | Pijul: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
+| [C2](teams/C.md#c2-pijul) | Mapped; publication gap open | Pijul: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C3](teams/C.md#c3-gitbutler) | Open | GitButler: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C4](teams/C.md#c4-sapling) | Open | Sapling: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C5](teams/C.md#c5-oak) | Open | Oak: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
