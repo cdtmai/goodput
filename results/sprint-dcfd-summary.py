@@ -74,7 +74,9 @@ def paired(entries):
     """Verified tasks at each slot count minus the four-slot run with the same rate, workers and seed."""
     verified = {}
     for entry in entries:
-        argv, record = entry["command"], entry["records"][0]
+        argv = entry["command"]
+        # A timeout or unreadable output leaves no record; capacity() lists it as invalid.
+        record = entry["records"][0] if len(entry["records"]) == 1 else {}
         if entry["exit_code"] == 0 and record.get("valid"):
             key = tuple(int(argv[argv.index(f"--{n}") + 1]) for n in ("rate", "workers", "verify-slots", "seed"))
             verified[key] = record["verified"]
