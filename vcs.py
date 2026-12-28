@@ -139,6 +139,11 @@ class GitBackend:
 BACKENDS = {"git": GitBackend, "jj": JujutsuBackend, "pijul": PijulBackend}
 
 
+def limits(name):
+    """A backend's weaker guarantees, available even when it could not be started."""
+    return list(getattr(BACKENDS.get(name), "limits", ()))
+
+
 def backend(name, root, mode) -> VCSBackend:
     if name in CHALLENGERS:
         module = CHALLENGERS[name]

@@ -1,5 +1,8 @@
 import contextlib
 import io
+import json
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -8,6 +11,7 @@ from pathlib import Path
 
 import bench
 import goodput
+import matched
 import setup_probe
 from adapters import CHALLENGERS, jj, pijul
 from queue_run import replay, storage, POLICIES
@@ -165,6 +169,24 @@ class BackendContract(unittest.TestCase):
                 with contextlib.redirect_stdout(out):
                     goodput.main(["bench","--engine",engine,"--agents","1","--rounds","1","--delay","0"])
                 self.assertEqual(out.getvalue().count("WARNING"),len(expected))
+
+    def test_failed_and_unsupported_records_carry_the_limits_too(self):
+        for engine in INSTALLED:
+            expected = list(getattr(BACKENDS[engine],"limits",()))
+            for script, args in (("queue_run.py",("--modes","clone","--workers","1","--rounds","1")),
+                                 ("bench.py",("--workers","101","--workloads","independent"))):
+                with self.subTest(engine=engine, script=script):
+                    done = subprocess.run([sys.executable,"-B",script,"--engine",engine,*args],
+                                          cwd=Path(__file__).parent,capture_output=True,text=True)
+                    rows = [json.loads(line) for line in done.stdout.splitlines()]
+                    for row in rows:
+                        if not row["valid"]:
+                            self.assertEqual(row["limits"],expected)
+                    if script=="bench.py" or engine=="pijul":
+                        self.assertFalse(all(row["valid"] for row in rows))
+            with self.subTest(engine=engine, script="matched.py"):
+                row = matched.trial(dict(next(matched.cells()),engine=engine,mode="nonsense"))
+                self.assertEqual((row["valid"],row["limits"]),(False,expected))
 
     def test_shared_oracle(self):
         for engine in INSTALLED:

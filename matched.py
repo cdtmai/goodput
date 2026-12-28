@@ -24,6 +24,7 @@ from statistics import median
 from time import perf_counter as clock
 
 import queue_run
+import vcs
 from adapters import jj
 
 ENGINES, MODES, WORKERS = ("git", "jj"), ("pooled", "cold"), (10, 20)
@@ -74,7 +75,8 @@ def trial(options):
         record = queue_run.replay(**options)
     except Exception as error:
         record = dict(valid=False, unsupported=isinstance(error, NotImplementedError),
-                      error=str(error) or type(error).__name__)
+                      error=str(error) or type(error).__name__,
+                      limits=vcs.limits(options["engine"]))
     finally:
         queue_run.backend = make
     return dict(options, operations=totals, **record)
