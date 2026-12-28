@@ -1,9 +1,7 @@
-import subprocess
-import sys
 import tempfile
 import threading
 import unittest
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as StillWaiting
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from adapters import jj
@@ -44,62 +42,57 @@ class Jujutsu(unittest.TestCase):
             self.v.publish(right, rebased, a, self.v._tree(rebased))
         self.assertEqual(self.v._head(), self.base)
 
-    def test_jj_alone_does_not_compare_and_swap_main(self):
-        _, a = self.edit(0, "left\n")
-        _, b = self.edit(1, "right\n")
-        operation = self.v.jj(self.v.main, "op", "log", "--no-graph", "--limit", "1",
-                              "-T", "self.id()").stdout
-        for revision in (a, b):
-            self.v.jj(self.v.main, "--at-op", operation, "bookmark", "set", "main", "-r", revision)
-        with self.assertRaisesRegex(RuntimeError, "conflicted"):
-            self.v._head()
+    def move_bookmark(self, revision):
+        """A writer using jj directly: move its main bookmark and export to Git."""
+        self.v.jj(self.v.main, "bookmark", "set", "main", "--allow-backwards", "-r", revision)
+        self.v.jj(self.v.main, "git", "export")
 
-    def test_a_second_instance_waits_and_then_loses(self):
+    def test_a_raw_jj_writer_cannot_overwrite_main(self):
         left, a = self.edit(0, "left\n")
-        right, b = self.edit(1, "right\n")
-        trees = self.v.tree(left), self.v.tree(right)
-        other = backend("jj", self.v.root, "pooled")
-        inside, release = threading.Event(), threading.Event()
-        read = self.v._head
+        _, b = self.edit(1, "right\n")
+        tree = self.v.tree(left)
+        self.move_bookmark(b)
+        self.assertEqual(self.v._head(), self.base)
+        self.assertTrue(self.v.publish(left, a, self.base, tree))
+        self.move_bookmark(b)
+        self.assertEqual(self.v._head(), a)
 
-        def pause_after_reading():
-            head = read()
-            if not inside.is_set():
-                inside.set()
-                release.wait(60)
-            return head
+    def test_main_moving_just_before_the_update_is_not_overwritten(self):
+        left, a = self.edit(0, "left\n")
+        _, b = self.edit(1, "right\n")
+        tree = self.v.tree(left)
+        run = self.v.git
 
-        self.v._head = pause_after_reading
+        def rival_first(*args, **kwargs):
+            if args[0] == "update-ref":
+                run("update-ref", "refs/heads/main", b, self.base)
+            return run(*args, **kwargs)
+
+        self.v.git = rival_first
+        self.assertFalse(self.v.publish(left, a, self.base, tree))
+        self.assertEqual(run("rev-parse", "refs/heads/main").stdout.strip(), b)
+
+    def test_independent_instances_publish_once(self):
+        rivals = [self.edit(i, f"rival {i}\n") for i in range(2)]
+        trees = [self.v.tree(ws) for ws, _ in rivals]
+        instances = [self.v, backend("jj", self.v.root, "pooled")]
+        both = threading.Barrier(2, timeout=60)
+
+        def publish(i):
+            v, run = instances[i], instances[i].git
+
+            def together(*args, **kwargs):
+                if args[0] == "update-ref":
+                    both.wait()  # both have passed every check before either writes
+                return run(*args, **kwargs)
+
+            v.git = together
+            return v.publish(rivals[i][0], rivals[i][1], self.base, trees[i])
+
         with ThreadPoolExecutor(2) as pool:
-            first = pool.submit(self.v.publish, left, a, self.base, trees[0])
-            self.assertTrue(inside.wait(60))
-            second = pool.submit(other.publish, right, b, self.base, trees[1])
-            try:
-                with self.assertRaises(StillWaiting):
-                    second.result(timeout=3)
-            finally:
-                release.set()
-            self.assertEqual((first.result(), second.result()), (True, False))
-        self.assertEqual(other._head(), a)
-
-    def test_publication_waits_for_another_process(self):
-        ws, a = self.edit(0, "left\n")
-        tree = self.v.tree(ws)
-        holder = subprocess.Popen(
-            [sys.executable, "-c",
-             "import fcntl,sys; f=open(sys.argv[1],'a'); fcntl.flock(f,fcntl.LOCK_EX); "
-             "print('held',flush=True); sys.stdin.read()",
-             str(self.v.main / ".jj" / "goodput-publish.lock")],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        with ThreadPoolExecutor(1) as pool:
-            try:
-                self.assertEqual(holder.stdout.readline(), "held\n")
-                job = pool.submit(self.v.publish, ws, a, self.base, tree)
-                with self.assertRaises(StillWaiting):
-                    job.result(timeout=3)
-            finally:
-                holder.communicate(timeout=60)
-            self.assertTrue(job.result(timeout=60))
+            won = list(pool.map(publish, range(2)))
+        self.assertEqual(sorted(won), [False, True])
+        self.assertEqual(instances[1]._head(), rivals[won.index(True)][1])
 
     def test_copy_modes_are_unsupported(self):
         for mode in ("clone", "reflink"):

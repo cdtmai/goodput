@@ -36,7 +36,7 @@ Then fill in your starter in [adapters/](../adapters/), register the class in `B
 
 [Install](https://docs.jj-vcs.dev/latest/install-and-setup/) · executable `jj`
 
-The [adapter](../adapters/jj.py) passes the contract when all writers publish through it ([mapping](../ADAPTER.md#jujutsu-mapping)); reproduce it on another host or challenge a choice. Use a Git-backed repository first. Conflicts live inside commits, so show that an unresolved commit can never be published. Check how concurrent operations in the operation log affect `publish`.
+The [adapter](../adapters/jj.py) passes the contract, publishing through a Git ref ([mapping](../ADAPTER.md#jujutsu-mapping)); reproduce it on another host or challenge a choice. Use a Git-backed repository first. Conflicts live inside commits, so show that an unresolved commit can never be published. Check how concurrent operations in the operation log affect `publish`.
 
 ## C2 Pijul
 

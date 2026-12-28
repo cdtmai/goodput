@@ -1,10 +1,9 @@
 """Jujutsu backend (task C1): Git object store, not colocated, one `jj workspace` per worker.
 
-jj has no compare-and-swap for a bookmark. Two writers that start from the same operation
-both succeed and leave `main` conflicted, so publish() takes a file lock in the repository.
-That is atomic among all writers that publish through this adapter, in any process. A writer
-running jj directly ignores the lock; Git's update-ref has no such gap. Each jj command is a
-new process, so timings include process startup.
+Canonical `main` is `refs/heads/main` in the backing Git store, not a jj bookmark: jj has no
+compare-and-swap for a bookmark, so publish() uses `git update-ref <new> <expected>`, as the
+Git backend does. jj provides the workspaces and commits. Each jj command is a new process,
+so timings include process startup.
 
 Set JJ_BIN to use a jj that is not on PATH.
 """
@@ -12,7 +11,6 @@ import os
 import re
 import shutil
 import subprocess
-from contextlib import contextmanager
 
 NAME = "jj"
 EXECUTABLE = "jj"
@@ -44,7 +42,7 @@ class JujutsuBackend:
         self.root, self.mode = root, mode
         self.main = root / "main"
         self.env = environment()
-        self.version = self.jj(root, "--version").stdout.strip() + " (Git store, not colocated)"
+        self.version = self.jj(root, "--version").stdout.strip() + " (Git store, not colocated; main is a Git ref)"
 
     def run(self, args, cwd, label):
         p = subprocess.run(args, cwd=cwd, env=self.env, capture_output=True, text=True, timeout=90)
@@ -68,7 +66,7 @@ class JujutsuBackend:
 
     def snapshot(self):
         self.base = self.commit(self.main, "base")
-        self.jj(self.main, "bookmark", "set", "main", "-r", self.base)
+        self.git("update-ref", "refs/heads/main", self.base, "")  # must not exist yet
         return self.base
 
     def create_workspace(self, wid):
@@ -103,11 +101,18 @@ class JujutsuBackend:
         self.jj(self.main, "restore", "--from", tip)
         return True
 
+    def git(self, *args, check=True):
+        """Run Git on the store behind jj."""
+        store = self.main / ".jj" / "repo" / "store" / "git"
+        p = subprocess.run(["git", f"--git-dir={store}", *args], cwd=self.root, env=self.env,
+                           capture_output=True, text=True, timeout=90)
+        if check and p.returncode:
+            raise RuntimeError(f"git {args[0]}: {p.stderr} {p.stdout}")
+        return p
+
     def _tree(self, revision):
         """The Git tree of a commit: jj templates do not expose a content identity."""
-        store = self.main / ".jj" / "repo" / "store" / "git"
-        return self.run(["git", f"--git-dir={store}", "rev-parse", "--verify",
-                         revision + "^{tree}"], self.root, "rev-parse").stdout.strip()
+        return self.git("rev-parse", "--verify", revision + "^{tree}").stdout.strip()
 
     def tree(self, ws):
         state = self.log(ws, "@", 'if(empty, "empty", "dirty") ++ " " ++ if(conflict, "conflict", "ok")')
@@ -116,30 +121,17 @@ class JujutsuBackend:
         return self._tree(self.log(ws, "@-", "commit_id"))
 
     def _head(self):
-        head = self.query('bookmarks(exact:"main")', 'commit_id ++ "\\n"').split()
-        if len(head) != 1:
-            raise RuntimeError(f"main is conflicted or missing: {head}")
-        return head[0]
-
-    @contextmanager
-    def publication_lock(self):
-        """Exclusive across instances, threads and processes; freed if the holder dies."""
-        import fcntl  # POSIX only; imported here so the Git backend loads without it.
-        with open(self.main / ".jj" / "goodput-publish.lock", "a") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            yield
+        return self.git("rev-parse", "--verify", "refs/heads/main").stdout.strip()
 
     def publish(self, ws, revision, expected, tree):
         facts = self.query(revision, 'parents.map(|c| c.commit_id()).join(",") ++ " " ++ conflict')
         if facts != f"{expected} false" or self._tree(revision) != tree:
             raise RuntimeError("wrong parent, unresolved conflict or unverified tree")
-        with self.publication_lock():
+        p = self.git("update-ref", "refs/heads/main", revision, expected, check=False)
+        if p.returncode:
             if self._head() != expected:
                 return False
-            self.jj(self.main, "--ignore-working-copy", "bookmark", "set", "main", "-r", revision)
-            # A writer outside the lock can still interfere: never credit that publication.
-            if self._head() != revision:
-                raise RuntimeError("main moved during publication")
+            raise RuntimeError(p.stderr)
         return True
 
     def audit(self, head, tree):
