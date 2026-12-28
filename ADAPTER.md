@@ -12,6 +12,8 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 - publish(ws, revision, expected, tree) checks the tested tree and parent. Atomically advance canonical main only if its current value equals expected. Return false for a stale parent and raise on other failures. Never credit a private head or a deferred conflict. Include required export work in the publication cost.
 - audit(head, tree) checks the canonical target and makes its exact contents available at main for final verification. The shared runner owns task truth, retry limits and timing.
 
+A backend with a weaker guarantee lists it in `limits`. Every result record carries that list and `goodput.py bench` prints it as a warning.
+
 ## Jujutsu mapping
 
 The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git object store that is not colocated, one `jj workspace` per worker, and the modes `cold`, `pooled`, `worktree` and `serial-setup`. `clone` and `reflink` are unsupported.

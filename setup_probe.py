@@ -37,7 +37,7 @@ def probe(n, serial, repeat, edits=False, matched=False, engine="git"):
             errors = list(filter(None, pool.map(create, range(n))))
         return dict(repeat=repeat, edits=edits, files=n if edits or matched else 1, workers=n, mode="serial" if serial else "burst",
                     errors=errors, elapsed_s=perf_counter()-start,
-                    backend=engine,version=v.version)
+                    backend=engine,version=v.version,limits=list(getattr(v,"limits",())))
 
 
 if __name__ == "__main__":

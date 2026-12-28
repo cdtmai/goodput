@@ -34,6 +34,9 @@ INSTALL_URL = "https://pijul.org/manual/installing.html"
 CAPABILITIES = {"implemented": True, "task": "C2",
                 "atomic_publish": "cooperative lock; not a native compare-and-swap",
                 "parent_check": "adapter record; assumes no other workspace writer"}
+# Copied into every result record, so a number cannot travel without them.
+LIMITS = ("publication is a cooperative lock, not a compare-and-swap",
+          "the parent check assumes no other writer in a workspace")
 _setup, _identity = threading.Lock(), {}
 
 
@@ -71,7 +74,7 @@ def identity(exe):
 
 
 class PijulBackend:
-    name = NAME
+    name, limits = NAME, LIMITS
 
     def __init__(self, root, mode):
         if mode in ("clone", "reflink"):

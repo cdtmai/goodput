@@ -88,7 +88,7 @@ def bench(engine, agents, overlap, repo_size, rounds, policy, delay, retries, se
         return {"p50": quantile(values, .5), "p99": quantile(values, .99), "samples": len(values)} if values else None
 
     return {
-        "engine": engine, "version": run["version"], "host": run["host"],
+        "engine": engine, "version": run["version"], "host": run["host"], "limits": run["limits"],
         "agents": agents, "overlap": overlap, "repo_size": repo_size, "rounds": rounds,
         "policy": policy, "check_delay_s": delay, "retries": retries, "seed": seed,
         "goodput_tasks_per_s": run["active_tasks_s"],
@@ -125,6 +125,8 @@ def table(r):
           f"{r['policy']}, {r['check_delay_s']} s check delay, seed {r['seed']}")
     for name, value in rows:
         print(f"  {name:<20}{value}")
+    for limit in r["limits"]:
+        print(f"  WARNING, weaker guarantee than Git: {limit}")
 
 
 def main(argv=None):
