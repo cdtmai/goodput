@@ -14,6 +14,15 @@ import tempfile
 from pathlib import Path
 
 
+def conflicts_in(output):
+    """Exactly one JSON report. Anything else is a failure, never "no conflicts"."""
+    lines = output.strip().splitlines()
+    report = json.loads(lines[0]) if len(lines) == 1 else None
+    if not isinstance(report, dict) or not isinstance(report.get("conflicts"), list):
+        raise RuntimeError(f"unrecognised pull output: {output!r}")
+    return report["conflicts"]
+
+
 def main():
     pijul = shutil.which(os.environ.get("PIJUL_BIN") or "pijul")
     if not pijul:
@@ -53,8 +62,7 @@ def probe(root, run, pijul):
 
     def pull(into, source):
         out = p(into, "pull", str(root / source), "-a", "--no-notify", "--json")
-        found = re.search(r'\{"conflicts".*\}', out.stdout)
-        return json.loads(found[0])["conflicts"] if found else []
+        return conflicts_in(out.stdout)
 
     def read(repo, name="file"):
         return (root / repo / name).read_text()
