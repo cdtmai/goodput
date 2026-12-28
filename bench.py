@@ -82,7 +82,7 @@ def run(mode,kind,n,seed=1,engine="git"):
         return dict(mode=mode,backend=engine,workload=kind,workers=n,seed=seed,verified=len(landed),
                     elapsed_s=elapsed,goodput_per_s=len(landed)/elapsed if valid else None,
                     valid=valid,p50_s=quantile(times,.5),p99_s=quantile(times,.99),
-                    extra_bytes=allocated(root)-before,version=v.version,
+                    extra_bytes=allocated(root)-before,version=v.version,limits=list(getattr(v,"limits",())),
                     host=platform.system()+" "+platform.machine(),events=events)
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)

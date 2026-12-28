@@ -1,9 +1,14 @@
+import contextlib
+import io
 import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import bench
+import goodput
+import setup_probe
 from adapters import CHALLENGERS, jj, pijul
 from queue_run import replay, storage, POLICIES
 from vcs import BACKENDS, backend
@@ -147,6 +152,19 @@ class BackendContract(unittest.TestCase):
             self.assertEqual(storage(root),dict(
                 metadata=blocks("store","store/data"), caches=0,
                 files=blocks("main","main/store","main/store/data","main/parents","main/parents/data")))
+
+    def test_every_record_carries_the_backend_limits(self):
+        for engine in INSTALLED:
+            with self.subTest(engine=engine):
+                expected = list(getattr(BACKENDS[engine],"limits",()))
+                self.assertEqual(bool(expected),engine=="pijul")
+                self.assertEqual(replay("pooled",1,1,0,engine=engine)["limits"],expected)
+                self.assertEqual(bench.run("worktree","independent",1,engine=engine)["limits"],expected)
+                self.assertEqual(setup_probe.probe(1,True,0,engine=engine)["limits"],expected)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    goodput.main(["bench","--engine",engine,"--agents","1","--rounds","1","--delay","0"])
+                self.assertEqual(out.getvalue().count("WARNING"),len(expected))
 
     def test_shared_oracle(self):
         for engine in INSTALLED:
