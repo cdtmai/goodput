@@ -58,7 +58,7 @@ class CommandLine(unittest.TestCase):
                 self.assertEqual(run("doctor")[0], 1)
 
     def test_unsupported_cells_are_not_measured(self):
-        for argv in (["--engine", "pijul"], ["--repo-size", "large"], ["--agents", "1000"]):
+        for argv in (["--engine", "oak"], ["--repo-size", "large"], ["--agents", "1000"]):
             with self.subTest(argv=argv):
                 code, out, err = run("bench", *argv)
                 self.assertEqual((code, out), (2, ""))

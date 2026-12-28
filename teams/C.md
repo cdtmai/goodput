@@ -2,7 +2,7 @@
 
 [Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Landscape](../LANDSCAPE.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
-Git and Jujutsu are registered. Four other systems are open to anyone who wants to try them, and there are no results for any of them: follow each project's own install page.
+Git, Jujutsu and Pijul are registered. Three other systems are open to anyone who wants to try them, and there are no results for any of them: follow each project's own install page.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Expect `OK` and `['git', 'jj']`; the jj cases run only where jj is installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
+Expect `OK` and `['git', 'jj', 'pijul']`; jj and Pijul cases run only where those programs are installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
 
 ## Mapping checklist
 
@@ -42,7 +42,7 @@ The [adapter](../adapters/jj.py) passes the contract, publishing through a Git r
 
 [Install](https://pijul.org/manual/installing.html) · executable `pijul`
 
-A first [mapping](../docs/pijul/MAPPING.md) found no way to publish only if `main` is unchanged; reproduce or challenge it. Pijul records patches, not snapshots. Define what identifies a verified state, and whether applying patches in either order gives the same files. It is not Git-compatible, so time any export.
+The [adapter](../adapters/pijul.py) uses a cooperative lock because the [mapping](../docs/pijul/MAPPING.md) found no way to publish only if `main` is unchanged; reproduce or challenge that. Pijul records patches, not snapshots. Define what identifies a verified state, and whether applying patches in either order gives the same files. It is not Git-compatible, so time any export.
 
 ## C3 GitButler
 

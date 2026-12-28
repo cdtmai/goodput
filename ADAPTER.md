@@ -1,6 +1,6 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git and [Jujutsu](adapters/jj.py) are registered. Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py) and [Pijul](adapters/pijul.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)). Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
 
 ## Contract
 
@@ -20,6 +20,16 @@ The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git
 - Timings are for a hybrid, jj workspaces with Git publication, and every comparison must say so. Publication cost is a Git ref update, not a jj operation. jj supplies the workspaces, commits and reassembly. Git is also required, for publication and for the verified tree identity.
 - Nothing is pushed to another repository, so no remote publication cost is measured.
 - Each operation is one or more `jj` processes. Timings include the adapter's choice of commands, not only jj.
+
+## Pijul mapping
+
+The adapter needs pijul on PATH, or PIJUL_BIN set to it; CI uses 1.0.0-beta.26. It also needs `ssh-agent`, `ssh-add` and `ssh-keygen`: Pijul signs changes, and the adapter starts a private agent with a throwaway key. Modes are `cold`, `pooled`, `worktree` and `serial-setup`.
+
+- **Publication is not a compare-and-swap.** `publish` takes a file lock, compares the state of the store's `main`, applies the changes and checks the resulting state. It is atomic only among writers that take the lock. A writer running pijul directly between the comparison and the apply is merged in: `publish` raises, but `main` already holds a state nobody verified ([test_pijul.py](test_pijul.py)). Do not present Pijul results as equivalent to Git or Jujutsu.
+- A revision is the Pijul state identifier. Each is kept as a channel in a store repository.
+- Every workspace is a clone and every refresh is a new clone, because `reset` keeps untracked files and recorded changes. Store access is serialised. Timings reflect these choices as much as Pijul.
+- Unresolved conflicts are detected by the conflict report of `pull` and by conflict markers in files.
+- Nothing is pushed to a remote and nothing is exported to Git.
 
 ## Before comparing numbers
 

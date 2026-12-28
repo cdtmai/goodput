@@ -4,18 +4,19 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from adapters import CHALLENGERS, jj
+from adapters import CHALLENGERS, jj, pijul
 from queue_run import replay, POLICIES
 from vcs import BACKENDS, backend
 from workload import fixture, verify
 
-# jj is tested only where it is installed; CI installs it.
-INSTALLED = [name for name in BACKENDS if name != "jj" or jj.executable()]
+# A challenger is tested only where its program is installed.
+INSTALLED = [name for name in BACKENDS
+             if {"jj": jj, "pijul": pijul}.get(name) is None or {"jj": jj, "pijul": pijul}[name].executable()]
 
 
 class BackendContract(unittest.TestCase):
     def test_unimplemented_challengers_cannot_be_measured(self):
-        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak","pijul","sapling"])
+        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak","sapling"])
         for name in CHALLENGERS:
             with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
                 self.assertNotIn(name, BACKENDS)
