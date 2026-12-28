@@ -6,7 +6,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Results
 
-- macOS, busy host, 10 and 20 workers: the jj adapter delivered verified tasks more slowly than the Git backend in all 31 complete pairs (Git 1.7 to 7.6 times faster). One of 64 runs failed in `git worktree add`. This compares adapters, not tools ([note](results/MATCHED-b2d0995.md)).
+- macOS, busy host, 10 and 20 workers: the jj adapter delivered verified tasks more slowly than the Git backend in all 31 complete pairs (Git 1.7 to 7.6 times faster excluding setup, 1.8 to 7.0 including it). A 32nd pair is excluded because its Git run failed in `git worktree add`. This compares adapters, not tools ([note](results/MATCHED-b2d0995.md)).
 
 ### Added
 
