@@ -30,6 +30,8 @@ ENGINES, MODES, WORKERS = ("git", "jj"), ("pooled", "cold"), (10, 20)
 POLICIES, SEEDS = ("serial_queue", "batched_queue"), (1, 2, 3, 4)
 OPERATIONS = ("init_repo", "snapshot", "create_workspace", "refresh", "commit", "assemble",
               "tree", "publish", "audit")
+# What must be identical across one file for its rows to be comparable.
+ENVIRONMENT = ("source", "git_version", "jj_version", "python", "platform", "machine", "cpus")
 
 
 def cells():
@@ -110,29 +112,49 @@ def run(path, trials=None):
             print(index, options["engine"], record["valid"], flush=True)
 
 
-def summary(rows):
-    """Compare only complete pairs, so both engines are summarised over the same seeds."""
-    cells_ = {}
+def identity(r):
+    return r["workers"], r["mode"], r["policy"], r["seed"], r["engine"]
+
+
+def summary(rows, expected=None):
+    """Compare only complete pairs from the planned runs, under one environment.
+
+    Refuses a row that is not in the plan, differs from its planned configuration, appears
+    twice or was recorded elsewhere. Planned runs that are absent are listed.
+    """
+    plan = {identity(c): c for c in (expected or cells())}
+    found = {}
     for r in rows:
-        pair = cells_.setdefault((r["workers"], r["mode"], r["policy"]), {}).setdefault(r["seed"], {})
-        if r["engine"] in pair:
-            raise ValueError("the same run appears twice")
-        pair[r["engine"]] = r
+        key = identity(r)
+        if key not in plan:
+            raise ValueError(f"run is not in the plan: {key}")
+        differs = [name for name, value in plan[key].items() if r.get(name) != value]
+        if differs:
+            raise ValueError(f"{key} differs from the plan in {differs}")
+        if key in found:
+            raise ValueError(f"the same run appears twice: {key}")
+        found[key] = r
+    mixed = [name for name in ENVIRONMENT if len({r.get(name) for r in rows}) > 1]
+    if mixed:
+        raise ValueError(f"rows were recorded under different {mixed}")
     lines = ["workers mode policy engine pairs verified tasks/s tasks/s_with_setup setup_s"]
     left_out = []
-    for key, seeds in sorted(cells_.items()):
+    for cell in sorted({key[:3] for key in plan}):
+        seeds = sorted({key[3] for key in plan if key[:3] == cell})
         complete = []
-        for seed, pair in sorted(seeds.items()):
-            why = [f"{e} missing" if e not in pair else f"{e} {'unsupported' if pair[e].get('unsupported') else 'invalid'}"
-                   for e in ENGINES if e not in pair or not pair[e]["valid"]]
+        for seed in seeds:
+            pair = {e: found.get((*cell, seed, e)) for e in ENGINES}
+            why = [f"{e} " + ("missing" if r is None else
+                              "unsupported" if r.get("unsupported") else "invalid")
+                   for e, r in pair.items() if r is None or not r["valid"]]
             if why:
-                left_out.append(" ".join(map(str, [*key, f"seed={seed}:", ", ".join(why)])))
+                left_out.append(" ".join(map(str, [*cell, f"seed={seed}:", ", ".join(why)])))
             else:
                 complete.append(pair)
         for engine in ENGINES:
             values = [f"{median(p[engine][name] for p in complete):.3f}" if complete else "-"
                       for name in ("verified", "active_tasks_s", "inclusive_tasks_s", "setup_s")]
-            lines.append(" ".join(map(str, [*key, engine, f"{len(complete)}/{len(seeds)}", *values])))
+            lines.append(" ".join(map(str, [*cell, engine, f"{len(complete)}/{len(seeds)}", *values])))
     if left_out:
         lines += ["", "Left out of the medians:", *left_out]
     return "\n".join(lines)

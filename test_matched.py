@@ -42,18 +42,44 @@ class Matched(unittest.TestCase):
         self.assertFalse(rows[-1]["valid"])
         self.assertIn("error", rows[-1])
 
-    def test_a_failed_partner_removes_the_pair_from_both_engines(self):
-        def row(engine, seed, rate, valid=True):
-            return dict(workers=10, mode="pooled", policy="serial_queue", engine=engine, seed=seed,
-                        valid=valid, verified=20, active_tasks_s=rate, inclusive_tasks_s=rate,
-                        setup_s=1)
+    def plan(self):
+        """One cell, three seeds."""
+        return [c for c in matched.cells()
+                if (c["workers"], c["mode"], c["policy"]) == (10, "pooled", "serial_queue")
+                and c["seed"] <= 3]
 
-        text = matched.summary([row("git", 1, 2), row("jj", 1, 1), row("git", 2, 100),
-                                row("jj", 2, 0, valid=False), row("git", 3, 100)])
+    def rows(self, **rates):
+        """Planned rows with a result; rates are keyed like git1 or jj2."""
+        out = []
+        for c in self.plan():
+            rate = rates.get(f"{c['engine']}{c['seed']}")
+            if rate is not None:
+                out.append(dict(c, valid=rate > 0, verified=20, active_tasks_s=rate,
+                                inclusive_tasks_s=rate, setup_s=1, source="x"))
+        return out
+
+    def test_a_failed_or_absent_partner_removes_the_pair_from_both_engines(self):
+        text = matched.summary(self.rows(git1=2, jj1=1, git2=100, jj2=0, git3=100), self.plan())
         self.assertIn("10 pooled serial_queue git 1/3 20.000 2.000", text)
         self.assertIn("10 pooled serial_queue jj 1/3 20.000 1.000", text)
         self.assertIn("seed=2: jj invalid", text)
         self.assertIn("seed=3: jj missing", text)
+
+    def test_absent_seeds_and_cells_are_counted_against_the_full_plan(self):
+        text = matched.summary(self.rows(git1=2, jj1=1))
+        self.assertIn("10 pooled serial_queue git 1/4", text)
+        self.assertIn("20 cold batched_queue jj 0/4 -", text)
+        self.assertIn("20 cold batched_queue seed=4: git missing, jj missing", text)
+
+    def test_rows_that_are_not_comparable_are_refused(self):
+        good = self.rows(git1=2, jj1=1)
+        for change in (dict(delay=5), dict(rounds=3), dict(kind="hot"), dict(batch=8),
+                       dict(retries=0), dict(verify_slots=1), dict(seed=9), dict(source="y"),
+                       dict(jj_version="other"), dict(cpus=1)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                matched.summary([good[0], dict(good[1], **change)], self.plan())
+        with self.assertRaises(ValueError):
+            matched.summary([good[0], good[0]], self.plan())
 
     def test_uncommitted_code_is_refused(self):
         with mock.patch("matched.output", return_value="?? stray.py"):
