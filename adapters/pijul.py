@@ -79,8 +79,9 @@ class PijulBackend:
         self.main, self.store = root / "main", root / "store"
         self.env = identity(self.exe)
         # A Pijul state is a set of changes and has no parent, so the adapter records the
-        # state each revision was built on. `at` is where each checkout currently starts.
-        self.at, self.parents = {}, root / "parents"
+        # state each revision was built on. `at` is that state for each checkout, and `left`
+        # is the state the adapter last left the checkout in.
+        self.at, self.left, self.parents = {}, {}, root / "parents"
         self.parents.mkdir(exist_ok=True)
         self.version = (self.pijul(root, "--version").strip() +
                         " (clone per refresh; publication by cooperative lock, not compare-and-swap)")
@@ -116,7 +117,7 @@ class PijulBackend:
         with self.lock():
             self.pijul(self.root, "clone", "--channel", revision, str(self.store), str(destination))
         (destination / ".ignore").unlink(missing_ok=True)
-        self.at[destination] = revision
+        self.at[destination] = self.left[destination] = revision
 
     def init_repo(self):
         self.pijul(self.root, "init", str(self.main))
@@ -131,7 +132,7 @@ class PijulBackend:
         self.pijul(self.root, "clone", str(self.main), str(self.store))
         (self.store / ".ignore").unlink(missing_ok=True)
         self.pijul(self.store, "fork", self.base)
-        self.at[self.main] = self.base
+        self.at[self.main] = self.left[self.main] = self.base
         return self.base
 
     def create_workspace(self, wid):
@@ -144,6 +145,9 @@ class PijulBackend:
         self._clone(rev, ws)
 
     def commit(self, ws, message):
+        # A change recorded or pulled by someone else would be published under the wrong parent.
+        if self.state(ws) != self.left[ws]:
+            raise RuntimeError("checkout changed outside the adapter")
         self.pijul(ws, "record", "-a", "-m", message)
         current = self.channel(ws)
         revision = self.state(ws, current)
@@ -156,6 +160,7 @@ class PijulBackend:
                 with open(self.parents / revision, "a") as handle:
                     handle.write(self.at[ws] + "\n")
                 self.at[ws] = revision
+        self.left[ws] = revision
         return revision
 
     def assemble(self, parent, changes):
@@ -169,6 +174,7 @@ class PijulBackend:
             if report["conflicts"]:
                 self.refresh(self.main, parent)
                 return False
+        self.left[self.main] = self.state(self.main)
         return True
 
     def tree(self, ws):

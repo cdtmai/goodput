@@ -27,7 +27,7 @@ The adapter needs pijul on PATH, or PIJUL_BIN set to it; CI uses 1.0.0-beta.26. 
 
 - **Publication is not a compare-and-swap.** `publish` takes a file lock, compares the state of the store's `main`, applies the changes and checks the resulting state. It is atomic only among writers that take the lock. A writer running pijul directly between the comparison and the apply is merged in: `publish` raises, but `main` already holds a state nobody verified ([test_pijul.py](test_pijul.py)). Do not present Pijul results as equivalent to Git or Jujutsu.
 - A revision is the Pijul state identifier. Each is kept as a channel in a store repository.
-- A Pijul state has no parent. The parent check uses the adapter's own record of the state each revision was built on, so it trusts that record; Git and jj read the parent from the commit.
+- A Pijul state has no parent. The parent check uses the adapter's own record of the state each revision was built on, so it trusts that record; Git and jj read the parent from the commit. `commit` refuses a checkout whose state the adapter did not leave, so a change recorded or pulled with pijul directly is detected there. Someone writing to the store or the parent records can still defeat the check.
 - Every workspace is a clone and every refresh is a new clone, because `reset` keeps untracked files and recorded changes. Store access is serialised. Timings reflect these choices as much as Pijul.
 - Unresolved conflicts are detected by the conflict report of `pull` and by conflict markers in files.
 - Nothing is pushed to a remote and nothing is exported to Git.
