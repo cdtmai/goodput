@@ -64,9 +64,28 @@ def capacity(entries):
         counts = [r["verified"] for r in runs]
         values[0] += f" ({min(counts)}-{max(counts)})"
         print("| " + " | ".join([*map(str, key), str(len(runs)), *values]) + " |")
+    paired(entries)
     print(f"\nRuns: {len(entries)}. Invalid: {len(invalid)}.")
     for row in invalid:
         print("invalid", row)
+
+
+def paired(entries):
+    """Verified tasks at each slot count minus the four-slot run with the same rate, workers and seed."""
+    verified = {}
+    for entry in entries:
+        argv, record = entry["command"], entry["records"][0]
+        if entry["exit_code"] == 0 and record.get("valid"):
+            key = tuple(int(argv[argv.index(f"--{n}") + 1]) for n in ("rate", "workers", "verify-slots", "seed"))
+            verified[key] = record["verified"]
+    print("\n| rate/s | workers | slots vs 4 | seed 1 | seed 2 | seed 3 | seed 4 |")
+    print("|" + " ---: |" * 7)
+    for rate, workers, slots in sorted({k[:3] for k in verified if k[2] != 4}):
+        cells = []
+        for seed in (1, 2, 3, 4):
+            a, b = verified.get((rate, workers, slots, seed)), verified.get((rate, workers, 4, seed))
+            cells.append("missing" if a is None or b is None else f"{a - b:+d}")
+        print(f"| {rate} | {workers} | {slots} | " + " | ".join(cells) + " |")
 
 
 def setup(entries):

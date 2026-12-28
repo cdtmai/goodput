@@ -2,9 +2,11 @@
 
 **Task and question.** With the worker count fixed, do more verification slots change what lands? ([B1](../teams/B.md#b1-vary-verification-capacity))
 
-**Observation.** We saw no clear effect in this setup. Within each rate and worker count, the ranges of verified tasks for 1, 4, 10 and 20 slots overlap. Waiting for a slot was small (p99 about 0.1 s or less) beside the time to land (p50 16 to 28 s). Worker count did change the outcome: cells with 10 workers had median 110 to 122 verified tasks of 200, cells with 20 workers 70 to 84. We have not established what limits these runs.
+**Observation: inconclusive.** These runs do not show whether verifier slots change what lands. There are only 3 or 4 runs per cell, two matched cells are missing, and host load varied widely. Within-seed differences from four slots mostly change sign from seed to seed. Waiting for a slot was small (p99 about 0.1 s or less) beside the time to land (p50 about 16 to 28 s).
 
-**This does not show that verification capacity never matters.** Checks here add no delay and are very cheap. A slow test suite could behave differently.
+Cells with 10 workers had median 110 to 122 verified tasks of 200, and cells with 20 workers 70 to 84. This describes these runs. Worker count was not varied in isolation from block order and load, and we make no causal claim.
+
+Checks here add no delay and are very cheap. A slow test suite could behave differently.
 
 ## Design
 
@@ -33,18 +35,44 @@ Medians over the valid runs of each cell. Percentiles are computed within a run 
 | 250 | 20 | 10 | 4 | 74 (65-85) | 1020 | 14.92 | 1.76 | 1.45 | 4.59 | 38.56 | 0 | 54 | 21.26 | 41.69 | 74 | 0.48 | 0.95 | 1095 | 12.6 |
 | 250 | 20 | 20 | 4 | 81 (67-92) | 1012 | 13.51 | 1.89 | 1.46 | 8.55 | 40.73 | 0 | 0 | 21.39 | 43.89 | 81 | 0.46 | 1.12 | 1096 | 13.6 |
 
+## Paired differences
+
+Verified tasks with 1, 10 or 20 slots, minus the run with 4 slots and the same rate, workers and seed. No significance test was run.
+
+| rate/s | workers | slots vs 4 | seed 1 | seed 2 | seed 3 | seed 4 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 120 | 10 | 1 | +9 | +15 | +15 | +3 |
+| 120 | 10 | 10 | +16 | missing | +1 | -2 |
+| 120 | 10 | 20 | +9 | -7 | +7 | -7 |
+| 120 | 20 | 1 | +7 | +3 | -8 | +1 |
+| 120 | 20 | 10 | +1 | +11 | -12 | +14 |
+| 120 | 20 | 20 | +2 | +11 | -16 | +8 |
+| 250 | 10 | 1 | +0 | -7 | +4 | +2 |
+| 250 | 10 | 10 | +2 | -5 | -15 | missing |
+| 250 | 10 | 20 | +1 | +1 | -17 | -11 |
+| 250 | 20 | 1 | -4 | -12 | +2 | +2 |
+| 250 | 20 | 10 | -7 | +4 | -2 | -2 |
+| 250 | 20 | 20 | +0 | +9 | +0 | +6 |
+
+One row (120 per second, 10 workers, 1 slot) is positive for all four seeds. With 12 rows examined, that can easily happen by chance. It is something to retest, not a finding.
+
 ## Invalid runs
 
 62 of 64 runs are valid. Runs 21 and 53 (both 10 workers, 10 slots) stopped with `unable to create temporary file: No such file or directory` while committing. They stay in the data, are excluded from the table and were not rerun.
 
-A separate probe suggests, but does not prove, that Git's automatic maintenance is involved. It ran 4,000 commits from 10 worktrees per trial:
+A separate exploratory probe looked at Git's automatic maintenance. It does **not** identify the cause of the two B1 failures. It ran 4,000 commits from 10 worktrees per trial:
 
 | Round | Order | Default settings: failed trials | `maintenance.auto=false`, `gc.auto=0`: failed trials |
 | --- | --- | ---: | ---: |
 | 1 | all default trials first | 3/6 | 0/6 |
 | 2 | alternating | 1/8 | 0/8 |
 
-Round 2 [records](probe-dcfd.jsonl) are archived. Round 1 was only printed to the terminal, so treat it as unarchived. A lighter first attempt, 1,000 commits per trial and 5 trials per setting, had no failures with either. Round 1 saw `Invalid argument` as well as the B1 message; round 2 saw `Invalid argument`. No file operations were traced.
+Commit errors appeared only with maintenance on. That is an association in a small probe:
+
+- The only archived round is round 2 ([records](probe-dcfd.jsonl)). Its one error reads `Invalid argument`, not the B1 message.
+- Round 1 included the B1 message (`No such file or directory`), but it was only printed to the terminal, so it is unarchived.
+- A lighter first attempt, 1,000 commits per trial and 5 trials per setting, had no failures with either setting.
+- The probe does not check the exit codes of `init`, `config` or `worktree add`, and its Git trace files were not kept. No file operations were traced.
 
 ## Limits
 
