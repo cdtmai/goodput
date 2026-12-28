@@ -20,9 +20,9 @@ Each trial used 50 requested workers in a new repository. The sample unit is the
 
 | Fixture | Concurrent add, failed trials | One add at a time, failed trials | Raw records |
 | --- | ---: | ---: | --- |
-| 1 file, setup only | 0/30 | 0/30 | [Setup](results/setup-bced.jsonl) |
-| 50 files, setup only | 6/30 | 0/30 | [Matched](results/matched-bced.jsonl) |
-| 50 files, each worker immediately commits an independent edit | 2/30 | 0/30 | [Overlap](results/overlap-bced.jsonl) |
+| 1 file, setup only | 0/30 | 0/30 | [Setup](../../results/setup-bced.jsonl) |
+| 50 files, setup only | 6/30 | 0/30 | [Matched](../../results/matched-bced.jsonl) |
+| 50 files, each worker immediately commits an independent edit | 2/30 | 0/30 | [Overlap](../../results/overlap-bced.jsonl) |
 
 In repeat 8 of the matched series, 21 commands reported the same w10/commondir path. The errors cluster. Treating 1,500 creations as independent observations would exaggerate precision. Thirty repetitions are a starting budget. Zero errors do not establish safety. Do not infer that editing prevents failures or that file count caused the difference.
 
@@ -42,7 +42,7 @@ Each worker completed three independent tasks. The integrator adds 50 ms of arti
 
 Throughput was nearly flat as waits increased under deliberately serial verification. This illustrates the effect of a slow verifier. Workers wait for acknowledgement, so the queue is bounded. These data cannot show unbounded growth, rebase storms or the capacity of a real CI system.
 
-[Queue traces](results/drain-bced.jsonl) · [Mode checks](results/queue-bced.jsonl)
+[Queue traces](../../results/drain-bced.jsonl) · [Mode checks](../../results/queue-bced.jsonl)
 
 Cold worktrees, pre-created worktrees and independent full clones each verified 12/12 tasks in the four-worker check. This host rejected mandatory Linux reflinks. The runner recorded an unsupported result. There is no CoW performance conclusion. Jujutsu is still an implementation task.
 
@@ -60,4 +60,4 @@ for n in 2 8 16; do
 done > drain.jsonl
 ```
 
-The first two recorded probe series predate the optional file-count field. “Setup” used a single file and “Overlap” used one per worker. The final script records both edits and file count. See [protocol](PROTOCOL.md) for denominators and comparisons.
+The first two recorded probe series predate the optional file-count field. “Setup” used a single file and “Overlap” used one per worker. The final script records both edits and file count. See [protocol](../../PROTOCOL.md) for denominators and comparisons.

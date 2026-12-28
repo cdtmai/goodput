@@ -33,6 +33,6 @@ The first request arrives immediately. With only 23 intervals between 24 request
 
 [The follow-up](SWEEPS.md) varies arrival rate and separates textual from semantic failures. Next, repeat with a real test suite. Keep the same hidden requirements. Report whether batching preserves the required release semantics. If the difference vanishes, publish the configuration and avoid building an unnecessary tool.
 
-[Delayed traces](results/policies-7430.jsonl) · [Zero-delay traces](results/zero-7430.jsonl) · [Reproduction commands](PROTOCOL.md)
+[Delayed traces](../../results/policies-7430.jsonl) · [Zero-delay traces](../../results/zero-7430.jsonl) · [Reproduction commands](../../PROTOCOL.md)
 
 The earlier 72 burst and 180 provisioning observations remain in the archive. They use different runners and are excluded from this comparison. A preliminary development pass with unbalanced policy order was superseded by the rotating-order series. Host restrictions prevented syscall tracing. The commondir mechanism remains a hypothesis.

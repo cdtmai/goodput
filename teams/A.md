@@ -6,6 +6,29 @@
 
 The [existing workload](../workload.py) models a unit mismatch with perfect knowledge of the dependency. The original incident, a way to discover dependencies and actual test costs are missing. A real case that contradicts the synthetic example is especially useful.
 
+## Scenarios to look for
+
+These are **synthetic starting points**, not reports of real incidents. If you have seen one happen, tell us.
+
+| Scenario | What happens | Does the runner model it? |
+| --- | --- | --- |
+| Unit mismatch | One agent changes seconds to milliseconds; another adds a caller that expects seconds. | Yes: `--kind linked` |
+| Hot registry | Many agents append to the same few files. | Yes: `--kind hot` |
+| Rename and new use | One agent renames a function; another adds a call to the old name. | No |
+| Competing migrations | Two agents add a database migration with the same sequence number. | No |
+| Lockfile churn | Independent dependency updates rewrite the same lockfile. | No |
+
+For each real case, note the overlap (**even**: edits spread across files; **hot**: concentrated on a few) and the repository size (about **100 MB** or **10 GB and more**). The runner generates tiny repositories only, so size effects are still unmeasured.
+
+Try the two modelled scenarios:
+
+```sh
+python3 queue_run.py --kind linked --workers 2 --rounds 1 --delay 0
+python3 queue_run.py --kind hot --workers 10 --rounds 2 --retries 6
+```
+
+Each prints one long JSON record. In the first, `verified` is 1 of 2: one edit is rejected. In the second, look at `verified` and `text_rejects`.
+
 ## A1 Find one incident
 
 Ask a maintainer for two changes that were individually green and failed together. A report about storage or queueing is also welcome. Route it to B if there is no interacting pair.
@@ -27,4 +50,4 @@ Use a disposable copy of a reviewed public example or a reduced fixture. Review 
 
 **Handoff to B3.** Link the commands, expected outcomes, both arrival orders, observed cost and reviewer result. Preserve the raw case separately from any scripted approximation. Keep the full test independent of the scheduling logic.
 
-**Where to work.** Start in an issue. Once shareable, propose a small directory under `cases/<case-id>/` containing a README, minimal inputs and reproduction instructions. That directory is proposed work. The current runner cannot ingest arbitrary production repositories. Coordinate any new fixture interface with B before editing [workload.py](../workload.py). Add public provenance to [SOURCES.md](../SOURCES.md).
+**Where to work.** Start in an issue. Once shareable, propose a small directory under `cases/<case-id>/` containing a README, minimal inputs and reproduction instructions. That directory is proposed work. The current runner cannot ingest arbitrary production repositories. Coordinate any new fixture interface with B before editing [workload.py](../workload.py). Add public provenance to [SOURCES.md](../docs/pilot/SOURCES.md).

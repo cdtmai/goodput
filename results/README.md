@@ -4,12 +4,12 @@ Start at the claim you want to check. Run commands from the repository root. A *
 
 | Question | Explanation and limits | Original evidence |
 | --- | --- | --- |
-| What did the first local bursts measure? | [Pilot](../SMOKE.md) | [Burst runs](bursts.jsonl) · [Control](control.jsonl) · [Plot](bursts.png) |
-| Did worktree creation fail without edits? | [Provisioning and drain](../FINDINGS.md) | [One file](setup-bced.jsonl) · [Matched](matched-bced.jsonl) · [Immediate edit](overlap-bced.jsonl) · [Queue](queue-bced.jsonl) · [Drain](drain-bced.jsonl) |
-| How did policies respond to extra verification time? | [Policy comparison](../POLICIES.md) | [50 ms](policies-7430.jsonl) · [0 ms](zero-7430.jsonl) |
-| When did larger batches slow down? | [Load and conflicts](../SWEEPS.md) | [Load](load-1812.jsonl) · [Conflicts](conflicts-1812.jsonl) |
-| Did early checks or a different pool size help? | [Packing](../PACKING.md) | [Strategies](strategies-1014.jsonl) · [Pools](pools-1014.jsonl) · [Order](fanout-1014.jsonl) |
-| When were checks already stale? | [Trace analysis and code](../REVIEW.md) | Reuses [1014 pools](pools-1014.jsonl) |
+| What did the first local bursts measure? | [Pilot](../docs/pilot/SMOKE.md) | [Burst runs](bursts.jsonl) · [Control](control.jsonl) · [Plot](bursts.png) |
+| Did worktree creation fail without edits? | [Provisioning and drain](../docs/pilot/FINDINGS.md) | [One file](setup-bced.jsonl) · [Matched](matched-bced.jsonl) · [Immediate edit](overlap-bced.jsonl) · [Queue](queue-bced.jsonl) · [Drain](drain-bced.jsonl) |
+| How did policies respond to extra verification time? | [Policy comparison](../docs/pilot/POLICIES.md) | [50 ms](policies-7430.jsonl) · [0 ms](zero-7430.jsonl) |
+| When did larger batches slow down? | [Load and conflicts](../docs/pilot/SWEEPS.md) | [Load](load-1812.jsonl) · [Conflicts](conflicts-1812.jsonl) |
+| Did early checks or a different pool size help? | [Packing](../docs/pilot/PACKING.md) | [Strategies](strategies-1014.jsonl) · [Pools](pools-1014.jsonl) · [Order](fanout-1014.jsonl) |
+| When were checks already stale? | [Trace analysis and code](../docs/pilot/REVIEW.md) | Reuses [1014 pools](pools-1014.jsonl) |
 
 ## Recalculate without running Git experiments
 
@@ -36,4 +36,4 @@ Each JSONL file holds one JSON object per line. The schemas differ. Use [report.
 
 ## Add a result
 
-Start with the [evidence template](../EVIDENCE.md). Keep scratch output outside this directory. For reviewed evidence, use a new batch suffix of four lowercase hexadecimal characters, shared by related files and unused elsewhere in the history. Record the source commit and command. Never overwrite an archived run. JSONL is ignored by default. Inspect and redact each file, then stage only the intended evidence file explicitly with `git add -f -- path/to/reviewed-file.jsonl`. Check the staged diff before committing.
+Start with the [evidence template](../docs/pilot/EVIDENCE.md). Keep scratch output outside this directory. For reviewed evidence, use a new batch suffix of four lowercase hexadecimal characters, shared by related files and unused elsewhere in the history. Record the source commit and command. Never overwrite an archived run. JSONL is ignored by default. Inspect and redact each file, then stage only the intended evidence file explicitly with `git add -f -- path/to/reviewed-file.jsonl`. Check the staged diff before committing.

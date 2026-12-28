@@ -1,6 +1,6 @@
 # Contributing to Goodput
 
-[First hour](START.md) · [Open tasks](SPRINT.md) · [Evidence template](EVIDENCE.md) · [Meeting archive](meetings/README.md)
+[First hour](START.md) · [Open tasks](SPRINT.md) · [Evidence template](docs/pilot/EVIDENCE.md) · [Meeting archive](meetings/README.md)
 
 You can contribute in writing, in code or by reproducing a result. No meeting attendance, previous affiliation or assignment is needed. Questions that reveal a gap in the documentation are useful.
 
@@ -8,7 +8,7 @@ You can contribute in writing, in code or by reproducing a result. No meeting at
 
 1. Choose a row on the [work board](SPRINT.md). Search GitHub Issues for its ID, including recently closed work.
 2. If someone is active, offer a second host, review or a smaller subtask in the same thread. Otherwise open a task claim or post in WhatsApp. Include the ID, a concrete deliverable and when you expect to share it. Keep personal scheduling details private.
-3. Start with the smallest reproducible step. Post an [update](EVIDENCE.md) when you have evidence or get stuck. The facilitator keeps the board and issue links in sync. Use team labels unless someone opts into public attribution.
+3. Start with the smallest reproducible step. Post an [update](docs/pilot/EVIDENCE.md) when you have evidence or get stuck. The facilitator keeps the board and issue links in sync. Use team labels unless someone opts into public attribution.
 
 > B2 · I can repeat the matched setup comparison on Linux and post the version, commands and redacted errors by Wednesday. I would welcome a second host.
 

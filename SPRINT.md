@@ -2,11 +2,32 @@
 
 28 December 2026 – 10 January 2027 · [First hour](START.md) · [How to claim work](CONTRIBUTING.md) · [Next review](meetings/2027-01-03-agenda.md)
 
-**The first priority is a real failure that two contributors can reproduce.** A team of two can start A1 and B1. A third contributor can start C1 independently. A fourth can reproduce someone else's result on another machine or take B2. Occasional contributors can submit examples, challenge a claim or review a pull request.
+**The first priority is a real failure that two contributors can reproduce.** A team of two can start A1 and B1. A third contributor can start any of C1 to C5 independently. A fourth can reproduce someone else's result on another machine or take B2. Occasional contributors can submit examples, challenge a claim or review a pull request.
+
+## What we want to know
+
+1. At what number of concurrent agents does each version-control system break, and what breaks first?
+2. How much verified software lands and stays working on `main` per unit time?
+
+| Dimension | What we record | Current runner |
+| --- | --- | --- |
+| Throughput | Verified tasks per second | `active_tasks_s` |
+| Latency | p50 and p99 time to a decision and to landing | p99 to land and to decide; p50 wait only |
+| Contention | Conflicts, stale attempts, retries | `text_rejects`, `stale_rejections`, `attempts_per_task` |
+| Correctness | No lost writes; final `main` passes | `valid`, `verified` |
+| Workspace cost | Time, disk and RAM per agent | Setup time and disk; RAM not measured |
+
+| Scale axis | Target | Runnable today |
+| --- | --- | --- |
+| Concurrent agents | 10, 100, 1,000 | Up to 100 scripted workers |
+| Overlap | Even, hot files | `--kind independent`, `--kind hot` |
+| Repository size | About 100 MB, 10 GB or more | Tiny generated repositories only |
+
+Empty cells are untested, not passed. The aim is to compare version-control mechanics and verification or review policy separately, under the same correctness rules and cost accounting. The current runner does not isolate them yet.
 
 ## What is already done
 
-The repository runs local Git replays, counts verified landings and checks the final branch. The [1014 experiments](PACKING.md) and [e2e9 analysis](REVIEW.md) are the reference. Preserve their raw files. The 23 tests cover the current implementation. They provide no evidence about a backend that has yet to be registered.
+The repository runs local Git replays, counts verified landings and checks the final branch. The [packing experiments](docs/pilot/PACKING.md) and [timing analysis](docs/pilot/REVIEW.md) are the reference. Preserve their raw files. The 23 tests cover the current implementation. They provide no evidence about a backend that has yet to be registered.
 
 ## Pick one deliverable
 
@@ -19,8 +40,14 @@ The repository runs local Git replays, counts verified landings and checks the f
 | [B1](teams/B.md#b1-vary-verification-capacity) | Open | Compare four verification slots with one per worker | Bring paired observations and limits to the review. |
 | [B2](teams/B.md#b2-isolate-the-setup-failure) | Open | Reproduce or bound the worktree setup failure on another host | Share a minimal case or a documented passing range. |
 | [B3](teams/B.md#b3-check-the-proposed-combination) | Waiting on A2 for a real comparison | Test the combined candidate before full verification | Agree on the design with A now. Wait for A2 before drawing conclusions. |
-| [C1](teams/C.md#c1-establish-equivalence) | Open | A Git-backed Jujutsu adapter or a reproducible incompatibility | C2 needs equivalent verified publication. |
-| [C2](teams/C.md#c2-run-the-matched-comparison) | Waiting on C1 | A matched Git and Jujutsu comparison | Report unsupported operations alongside results. |
+| [C1](teams/C.md#c1-jujutsu) | Open | Jujutsu: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
+| [C2](teams/C.md#c2-pijul) | Open | Pijul: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
+| [C3](teams/C.md#c3-gitbutler) | Open | GitButler: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
+| [C4](teams/C.md#c4-sapling) | Open | Sapling: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
+| [C5](teams/C.md#c5-oak) | Open | Oak: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
+| [C6](teams/C.md#c6-matched-comparison) | Waiting on any of C1 to C5 | A matched comparison with Git | Report unsupported operations alongside results. |
+| [D1](teams/D.md#d1--write-the-scoring-rule) | Open | Pass/fail limits for one scenario | Uses a case from Team A, or a synthetic one. |
+| [D2](teams/D.md#d2--draw-a-first-scaling-curve) | Open | A first scaling curve with its raw records | State failed and untested points. |
 | [B4](teams/B.md#b4-measure-dirty-workspaces) | Later | Actual disk growth from builds, caches and abandoned workspaces | Start if an incident identifies storage as the constraint. |
 
 **Claiming a row.** Search Issues for the ID. Comment on the existing issue or open a task claim. The facilitator links it here and updates the row to **In progress**, **Blocked** with the missing input, **In review** or **Done** with the accepted evidence. If work stops, leave a handoff and reopen the row. No names are assigned by default.
@@ -29,7 +56,7 @@ The repository runs local Git replays, counts verified landings and checks the f
 
 | When | What should exist by then |
 | --- | --- |
-| Wed 30 Dec · asynchronous | Claims, one A1 example, B1 first paired run, B2 host/version and C1 contract notes where staffed. Record anything unclaimed. |
+| Wed 30 Dec · asynchronous | Claims, one A1 example, B1 first paired run, B2 host/version and C1 to C5 contract notes where staffed. Record anything unclaimed. |
 | Fri 1 Jan · asynchronous | A2 reproduction or missing input. A and B agree on the operator's deadline, mandatory requirements and test budget. C documents the export boundary. |
 | Sun 3 Jan · 17:00 GMT | [Review the evidence](meetings/2027-01-03-agenda.md). Select the one uncertainty most worth resolving in week two. |
 | Sun 10 Jan · 17:00 GMT | Decide what to build or publish. Record the evidence, dissent, missing coverage and what would change the decision. |

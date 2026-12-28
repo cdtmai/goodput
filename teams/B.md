@@ -1,12 +1,24 @@
 # B · Locate the delay or failure
 
-[Work board](../SPRINT.md) · [Measurement protocol](../PROTOCOL.md) · [Evidence template](../EVIDENCE.md)
+[Work board](../SPRINT.md) · [Measurement protocol](../PROTOCOL.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
 Choose B1 for a measurement exercise or B2 for Git internals. B3 needs integration and testing experience. Different people can own these tasks. Share the command, environment and unexpected outcomes even if you cannot finish the full sweep.
 
+## Start with workspace cost
+
+Compare how workers get their copies: new worktrees (`cold`), worktrees created ahead of time (`pooled`), full clones (`clone`) and copy-on-write copies (`reflink`).
+
+```sh
+python3 queue_run.py --modes cold pooled clone reflink --workers 4 --rounds 1
+```
+
+This prints one JSON record per mode. Compare `setup_s` and `setup_delta_bytes`. A mode your machine cannot run reports `valid: false` with the reason. The runner measures time and disk, **not RAM**.
+
+Keep two causes apart: errors or waits while Git creates and locks workspaces (B2), and waits for verification, which depend on policy and the number of verifier slots (B1).
+
 ## B1 Vary verification capacity
 
-[The earlier runs](../REVIEW.md) changed workers while keeping four verifier slots. We need the opposite comparison at each fixed worker count. No implementation change is needed.
+[The earlier runs](../docs/pilot/REVIEW.md) changed workers while keeping four verifier slots. We need the opposite comparison at each fixed worker count. No implementation change is needed.
 
 Start with this small pair. It tests the procedure with 20 requests. It is too short for a capacity claim.
 
@@ -17,17 +29,10 @@ for v in 4 10; do
     --workers 10 --rounds 2 --verify-slots "$v" --rate 120 \
     --delay 0 --retries 6 --backoff-ms 5 --seed 1 > "$out/v$v.jsonl"
 done
-python3 - "$out" <<'PY'
-import json, sys
-from pathlib import Path
-for path in sorted(Path(sys.argv[1]).glob("*.jsonl")):
-    r = json.loads(path.read_text())
-    if not r["valid"]:
-        print(path.name, r.get("error"))
-        continue
-    print(r["verify_slots"], "slots", r["verified"], "of 20 landed",
-          r["stale_rejections"], "stale checks")
-PY
+python3 -c 'import json,sys
+for f in sys.argv[1:]:
+    r=json.load(open(f))
+    print(r.get("error") or (r["verify_slots"], "slots", r["verified"], "of 20 landed", r["stale_rejections"], "stale checks"))' "$out"/v*.jsonl
 echo "$out"
 ```
 
@@ -37,7 +42,7 @@ Expect two summaries. Counts vary. Inspect every error before interpreting the r
 
 ## B2 Isolate the setup failure
 
-Read the [original observation](../FINDINGS.md). Start on a second host with a small setup-only control.
+Read the [original observation](../docs/pilot/FINDINGS.md). Start on a second host with a small setup-only control.
 
 ```sh
 python3 setup_probe.py --workers 10 --matched --repeats 1 > setup-small.jsonl

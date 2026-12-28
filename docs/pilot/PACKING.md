@@ -65,4 +65,4 @@ One API change conflicted with five independent readers. With the API change fir
 
 Keep pooled Git with FIFO batches of four as the reference. Give the integration track one real incident where two separately valid changes failed together. Derive dependencies from the repository, time a targeted test and independently check rejected edits for false positives. Compare with the same full verification and publication rules. Keep workspace admission and Jujutsu as separate comparisons.
 
-[Methods](PROTOCOL.md) · [Packing runs](results/strategies-1014.jsonl) · [Pool runs](results/pools-1014.jsonl) · [Order controls](results/fanout-1014.jsonl) · [Rebuild tables](review.py)
+[Methods](../../PROTOCOL.md) · [Packing runs](../../results/strategies-1014.jsonl) · [Pool runs](../../results/pools-1014.jsonl) · [Order controls](../../results/fanout-1014.jsonl) · [Rebuild tables](../../review.py)
