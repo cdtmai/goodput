@@ -21,14 +21,14 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project.
 
 ## Where we stand
 
-As of 28 December 2026. Everything measured so far uses **scripted edits on local Git**. No live agents have been run and no other system has been benchmarked.
+As of 28 December 2026. Everything measured so far uses **scripted edits in local repositories**, with Git or with a hybrid of jj workspaces and Git publication. No live agents have been run. One other system, Jujutsu through a hybrid adapter, has been timed against Git once, on a busy host.
 
 | Question | Status | What we found | Still open | Evidence |
 | --- | --- | --- | --- | --- |
 | Where does workspace setup break? | **Observed** on one macOS host | Adding worktrees one at a time: 0 of 300 trials failed. Concurrently: failures at every tested level from 5 to 50 workers, reaching 15 and 17 of 30 trials at 50. | Cause; a Linux control; other hosts | [Note](results/SETUP-dcfd.md) |
 | Do more verifier slots land more work? | **Inconclusive** | No answer from 62 valid runs with 1 to 20 slots on a busy host, with checks that add no delay. | A repeat with slower checks on a quiet host | [Note](results/CAPACITY-dcfd.md) |
 | Which failures matter in real work? | **Open** | One synthetic example, no real incident yet. | [Share one](INCIDENT.md) | [Case 001](cases/001-timeout-unit-mismatch/README.md) |
-| Can another system do better than Git? | **Open** | No matched runs yet. A Jujutsu adapter passes the contract, publishing through a Git ref; Pijul (weaker, lock-based publish) and Sapling (Git-compatible mode) adapters pass the same tests with no matched runs; two other systems have starter files only. | [Team C](teams/C.md) | [Landscape](LANDSCAPE.md) |
+| Can another system do better than Git? | **Open**; first matched run | The jj adapter was slower than Git in all 31 complete pairs on a busy host (Git 1.7 to 7.6 times the rate without setup; one more pair excluded after a Git setup failure). That compares these adapters, not the tools. Pijul (weaker, lock-based publish) and Sapling (Git-compatible mode) adapters pass the same tests with no matched runs; two other systems have starter files only. | A quiet host; conflicting edits; other systems | [Note](results/MATCHED-b2d0995.md) |
 
 ![Share of trials in which concurrent git worktree add failed, by worker count](results/charts/b2-worktree-setup-failures.png)
 
@@ -55,7 +55,7 @@ The demo makes two edits that each pass alone and fail together: one switches to
 | System | Kind | Where it stands here |
 | --- | --- | --- |
 | Git worktrees and merge queues | Open source; hosted queues | Runnable baseline (the queue is our own local replay) |
-| Jujutsu | Open source | [Adapter](adapters/jj.py); no matched comparison |
+| Jujutsu | Open source | [Adapter](adapters/jj.py); [first matched run](results/MATCHED-b2d0995.md) |
 | Pijul | Open source | [Adapter](adapters/pijul.py) with a [weaker publish guarantee](docs/pijul/MAPPING.md); no matched comparison |
 | GitButler | Source-available | Open task C3 |
 | Sapling | Open source | [Adapter](adapters/sapling.py), Git-compatible mode; no matched comparison |
