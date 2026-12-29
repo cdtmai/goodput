@@ -1,8 +1,16 @@
 """Does a running `but` command move a Git ref backwards under a compare-and-swap writer?
 
 One thread repeats a `but` operation in a worktree while another advances a ref with
-`git update-ref <new> <expected>` and reads it back 0.3 s later. A count above zero means
-something else rewrote the ref. It is a race, so counts vary, and zero is not a proof.
+`git update-ref <new> <expected>` and reads it back 0.3 s later. This script is the only
+writer that is meant to move the ref. Outcomes are counted separately:
+
+  reverted         the swap succeeded, then the ref read as an ancestor of the new commit
+  changed          the swap succeeded, then the ref read as something else
+  rejected_behind  the swap was refused and the ref read as an ancestor of the expected tip
+  rejected_other   the swap was refused for any other reason, such as a held lock
+
+The first of each is printed with its object IDs, Git's message and the ref's reflog.
+It is a race, so counts vary, and zero is not a proof.
 
 Run from the repository root: BUT_BIN=/path/to/but python3 docs/gitbutler/ref_race.py [N]
 """
@@ -44,20 +52,43 @@ def trial(operation, ref, head="main", publications=60):
 
         thread = threading.Thread(target=churn, daemon=True)
         thread.start()
-        moved = 0
+        seen = dict(reverted=0, changed=0, rejected_behind=0, rejected_other=0)
+        examples = []
+
+        def behind(old, commit):
+            return old != commit and not v.git("merge-base", "--is-ancestor", old, commit,
+                                               check=False).returncode
+
+        def record(kind, **facts):
+            if not seen[kind]:
+                log = v.git("reflog", "show", "-4", "--format=%H %gs", ref, check=False).stdout
+                examples.append(f"  first {kind}: {facts}\n    reflog, newest first: {log.split(chr(10))[:4]}")
+            seen[kind] += 1
+
         try:
             for i in range(publications):
                 new = v.git("commit-tree", tree, "-p", tip, "-m", str(i)).stdout.strip()
-                swapped = not v.git("update-ref", ref, new, tip, check=False).returncode
-                time.sleep(.3)
-                now = v.git("rev-parse", ref).stdout.strip()
-                moved += not swapped or now != new
+                swap = v.git("update-ref", ref, new, tip, check=False)
+                if swap.returncode:
+                    now = v.git("rev-parse", ref).stdout.strip()
+                    record("rejected_behind" if behind(now, tip) else "rejected_other",
+                           expected=tip, new=new, found=now, exit=swap.returncode,
+                           stderr=swap.stderr.strip())
+                else:
+                    time.sleep(.3)
+                    now = v.git("rev-parse", ref).stdout.strip()
+                    if now != new:
+                        record("reverted" if behind(now, new) else "changed",
+                               before=tip, new=new, after=now)
                 tip = now
         finally:
             stop.set()
             thread.join(120)
-        print(f"{operation:<8} ref={ref:<18} HEAD={head:<5} moved back {moved}/{publications}"
-              f" ({len(errors)} command errors) {v.version}", flush=True)
+        counts = " ".join(f"{k}={n}" for k, n in seen.items())
+        print(f"{operation:<8} ref={ref:<18} HEAD={head:<5} of {publications}: {counts}"
+              f" command_errors={len(errors)} {v.version.split(' (')[0]}", flush=True)
+        for example in examples:
+            print(example, flush=True)
 
 
 if __name__ == "__main__":

@@ -16,18 +16,18 @@ The adapter needs GitButler's `but` on PATH, or BUT_BIN set to a file named `but
 
 With the repository checkout on `main`, a `but commit` or worktree replacement running in another worktree can move `refs/heads/main` back after `git update-ref <new> <expected>` has advanced it. The adapter's first version published there, and the shared oracle test failed: two candidates built on the same base were both reported published, and the reflog showed `main` returning to the older commit between them.
 
-[ref_race.py](ref_race.py) reproduces it: one thread repeats a `but` operation while another advances a ref and reads it back 0.3 s later. Recorded on one busy macOS host, 29 December 2026. These are counts from a race, so they vary between runs.
+[ref_race.py](ref_race.py) reproduces it: one thread repeats a `but` operation while another advances a ref and reads it back 0.3 s later. The table counts publications where the swap succeeded and the ref then read as an ancestor of the new commit. In the printed first example of each, it was the previous commit exactly. No swap was refused and no other kind of change was seen. Recorded on one busy macOS host, 29 December 2026, 100 publications per cell. These are counts from a race, so they vary between runs.
 
-| Ref advanced | HEAD of the repository checkout | `but` operation | 0.23.7, of 100 | 0.23.7, of 60 | 0.23.8, of 60 |
-| --- | --- | --- | --- | --- | --- |
-| `refs/heads/main` | `main` | commit | 51 | 27 | 33 |
-| `refs/heads/main` | `main` | refresh | 5 | 4 | 2 |
-| `refs/heads/main` | another branch | commit | 0 | 1 | 1 |
-| `refs/heads/main` | another branch | refresh | 0 | 0 | 0 |
-| `refs/goodput/main` | `main` | commit | 0 | 0 | 0 |
-| `refs/goodput/main` | `main` | refresh | 0 | 0 | 0 |
+| Ref advanced | HEAD of the repository checkout | `but` operation | Reverted, 0.23.7 | Reverted, 0.23.8 |
+| --- | --- | --- | --- | --- |
+| `refs/heads/main` | `main` | commit | 54 | 41 |
+| `refs/heads/main` | `main` | refresh | 9 | 5 |
+| `refs/heads/main` | another branch | commit | 1 | 0 |
+| `refs/heads/main` | another branch | refresh | 0 | 0 |
+| `refs/goodput/main` | `main` | commit | 0 | 0 |
+| `refs/goodput/main` | `main` | refresh | 0 | 0 |
 
-So canonical `main` is `refs/goodput/main`, and `refs/heads/main` stays at the base commit as GitButler's target. Zero observed moves is not a proof that `but` never writes that ref. Every result record carries this limit.
+So canonical `main` is `refs/goodput/main`, and `refs/heads/main` stays at the base commit as GitButler's target. Zero in a bounded sample is not a proof that `but` never writes that ref. Every result record carries this limit.
 
 This was observed only with a plain Git writer advancing a branch while `but` ran. Why `but` rewrites it, and whether a publication through `but merge` avoids it, have not been examined. It has not been reported upstream.
 
