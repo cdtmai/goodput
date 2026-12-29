@@ -60,7 +60,7 @@ The demo makes two edits that each pass alone and fail together: one switches to
 | `jj` | Jujutsu and Git | `JJ_BIN` | 0.48.0 | [Adapter](adapters/jj.py) |
 | `pijul` | Pijul | `PIJUL_BIN` | 1.0.0-beta.26 | [Mapping](docs/pijul/MAPPING.md) |
 | `sapling` | Sapling and Git | `SL_BIN` | 0.2.20261103-145137 | [Adapter](adapters/sapling.py) |
-| `gitbutler` | GitButler's `but` and Git | `BUT_BIN` | 0.23.7 | [Mapping](docs/gitbutler/MAPPING.md) |
+| `gitbutler` | GitButler's `but` and Git | `BUT_BIN` (the file must be named `but`) | 0.23.7 | [Mapping](docs/gitbutler/MAPPING.md) |
 
 ```sh
 python3 goodput.py bench --engine jj --agents 10 --overlap hot

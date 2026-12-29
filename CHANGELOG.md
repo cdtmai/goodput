@@ -6,7 +6,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ## [0.1.0] - 2026-12-29
 
-First tagged release: the runner, five backends (Git, Jujutsu, Pijul, Sapling, GitButler) and the recorded results. Only Jujutsu has been compared with Git. It includes the dated entries below.
+First release: the runner, five backends (Git, Jujutsu, Pijul, Sapling, GitButler) and the recorded results. Only Jujutsu has been compared with Git. It includes the dated entries below.
 
 ### Results
 
