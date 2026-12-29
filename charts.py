@@ -135,8 +135,9 @@ BURST_FIELDS = [("goodput_per_s",), ("p99_s", "events"), ("events",), ("verified
 def evidence():
     """Valid records that can fill a matrix cell, selected by content, not by hand.
 
-    Returns (sprint, pilot): queue_run records on worktree slots from the archived
-    sprint runs, and early bench.py records that created worktrees.
+    Returns (sprint, pilot, jj): queue_run records on worktree slots from the archived
+    sprint runs, early bench.py records that created worktrees, and the jj runs from the
+    matched Git and jj batches.
     """
     sprint = []
     for run in records("capacity-dcfd.jsonl.xz"):
@@ -146,14 +147,16 @@ def evidence():
                 sprint.append(record)
     pilot = [r for name in ("bursts.jsonl", "control.jsonl") for r in records(name)
              if r.get("valid") and r.get("mode") in ("worktree", "serial-setup")]
+    jj = [r for path in sorted(RESULTS.glob("matched-*.jsonl.xz")) for r in records(path.name)
+          if r.get("valid") and r["engine"] == "jj"]
     # Stop rather than draw a stale matrix if another backend's results are committed.
     for path in sorted(RESULTS.glob("*.jsonl*")):
         for row in records(path.name):
             for r in row.get("records", [row]):
                 backend = r.get("engine") or r.get("backend") or "git"
-                if backend != "git":
+                if backend != "git" and not (backend == "jj" and path.name.startswith("matched-")):
                     raise SystemExit(f"{path.name}: results for '{backend}'; add its criteria to coverage()")
-    return sprint, pilot
+    return sprint, pilot, jj
 
 
 def cell(rows, fields, dimension, complete):
@@ -188,17 +191,23 @@ def git_cells(sprint, pilot, low, high):
 
 
 def coverage():
-    """Every cell is computed from the selected records. Other systems have none."""
-    sprint, pilot = evidence()
+    """Every cell is computed from the selected records. Systems without records have none."""
+    sprint, pilot, jj = evidence()
     columns = ["Throughput", "Latency", "Contention", "Correctness", "Workspace\ncost"]
     systems = list(SYSTEMS.values())
     git = {title: git_cells(sprint, pilot, low, high) for title, low, high in
            (("10 and 20 workers", 10, 20), ("100 workers", 100, 100), ("1,000 workers", 1000, 1000))}
+    # jj cells come only from the matched runs, which cover 10 and 20 workers.
+    other = {"Jujutsu": {"10 and 20 workers": git_cells(jj, [], 10, 20)}}
+    other["Jujutsu"]["10 and 20 workers"] = ["hybrid" if v == "yes" else v
+                                             for v in other["Jujutsu"]["10 and 20 workers"]]
     for title, values in git.items():
         print(title, values)
+    print("Jujutsu", other["Jujutsu"])
     style = {"yes": (BLUE, "white", "recorded"), "part": (PALE_BLUE, INK, "no RAM"),
              "pilot": (PALE_BLUE, INK, "pilot"), "old": (PALE_BLUE, INK, "older\ncheck"),
              "bare": (PALE_BLUE, INK, "pilot,\nno RAM"),
+             "hybrid": (PALE_BLUE, INK, "hybrid"),
              "none": (PALE_GRAY, MUTED, "-")}
 
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.2), sharey=True)
@@ -208,7 +217,8 @@ def coverage():
     for ax, (scale, row_values) in zip(axes, git.items()):
         for row, system in enumerate(systems):
             for col in range(len(columns)):
-                fill, ink, label = style[row_values[col] if system == "Git worktrees" else "none"]
+                values = row_values if system == "Git worktrees" else other.get(system, {}).get(scale)
+                fill, ink, label = style[values[col] if values else "none"]
                 ax.add_patch(Rectangle((col + 0.03, row + 0.05), 0.94, 0.9, color=fill, linewidth=0))
                 ax.text(col + 0.5, row + 0.5, label, ha="center", va="center", color=ink, fontsize=8)
         ax.set_xlim(0, len(columns))
@@ -221,7 +231,8 @@ def coverage():
         for spine in ax.spines.values():
             spine.set_visible(False)
     fig.text(0.01, 0.02, "pilot: a few early Linux burst runs, some of which failed during setup. older check: "
-             "those runs predate today's stronger final-state checks. -: not measured.",
+             "those runs\n"
+             "predate today's stronger final-state checks. hybrid: jj workspaces with Git publication. -: not measured.",
              fontsize=8.5, color=MUTED)
     save(fig, "benchmark-progress-matrix.png")
 
