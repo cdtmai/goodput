@@ -1,0 +1,33 @@
+# Raw output of docs/gitbutler/ref_race.py
+# source: 1a384f60bbf4c9ef553fb47727c7e6079cdffe2e
+# host: macOS 27.2.1 arm64, 12 CPUs, Python 3.14.3, git version 2.55.0
+
+## build 0.23.7-3413
+$ BUT_BIN=<path to but> python3 -B docs/gitbutler/ref_race.py 100
+# start 2026-12-29T01:00Z, load averages { 4.89 8.27 9.66 }
+commit   ref=refs/heads/main    HEAD=main  of 100: reverted=40 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.7
+  first reverted: {'before': 'a7ff2f57d0aecb74a239ae8bd3a431cd9ea9fe02', 'new': '3e361e48cccde2d7a7430d2fe995e2260c46542a', 'after': 'a7ff2f57d0aecb74a239ae8bd3a431cd9ea9fe02'}
+    reflog, newest first: ['a7ff2f57d0aecb74a239ae8bd3a431cd9ea9fe02 ', '3e361e48cccde2d7a7430d2fe995e2260c46542a ', 'a7ff2f57d0aecb74a239ae8bd3a431cd9ea9fe02 ', '5bb3ea5f9a8c23d2bb2da9cde5bfca886d6badbf commit (initial): base']
+refresh  ref=refs/heads/main    HEAD=main  of 100: reverted=8 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.7
+  first reverted: {'before': 'e20dc530a85381cf82cccb4d32ba588b058271c6', 'new': '1ba29bb2a1e685f669bd421c4fa8c5f9b028384e', 'after': 'e20dc530a85381cf82cccb4d32ba588b058271c6'}
+    reflog, newest first: ['e20dc530a85381cf82cccb4d32ba588b058271c6 ', '1ba29bb2a1e685f669bd421c4fa8c5f9b028384e ', 'e20dc530a85381cf82cccb4d32ba588b058271c6 ', '48e1bef6cad90e22c581455c12af758c12211443 ']
+commit   ref=refs/heads/main    HEAD=other of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.7
+refresh  ref=refs/heads/main    HEAD=other of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.7
+commit   ref=refs/goodput/main  HEAD=main  of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.7
+refresh  ref=refs/goodput/main  HEAD=main  of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.7
+# exit 0, end 2026-12-29T01:04Z, load averages { 8.12 7.92 9.20 }
+
+## build 0.23.8-3431
+$ BUT_BIN=<path to but> python3 -B docs/gitbutler/ref_race.py 100
+# start 2026-12-29T01:04Z, load averages { 8.12 7.92 9.20 }
+commit   ref=refs/heads/main    HEAD=main  of 100: reverted=41 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.8
+  first reverted: {'before': 'a304b9f3172ac2d979230f9ac88a8a0a6be2352a', 'new': '85eb5479b6cac8a4119f9b83b59d4c49da30dc24', 'after': 'a304b9f3172ac2d979230f9ac88a8a0a6be2352a'}
+    reflog, newest first: ['a304b9f3172ac2d979230f9ac88a8a0a6be2352a ', '85eb5479b6cac8a4119f9b83b59d4c49da30dc24 ', 'a304b9f3172ac2d979230f9ac88a8a0a6be2352a ', 'e616987313f17bd5614d2a504ea50b324da095de ']
+refresh  ref=refs/heads/main    HEAD=main  of 100: reverted=7 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.8
+  first reverted: {'before': '2d8ec627bbc02ce455c9d365af9fc196a971a427', 'new': 'd7538f4f75e660f004c6eaf423c5f15be3f36d7e', 'after': '2d8ec627bbc02ce455c9d365af9fc196a971a427'}
+    reflog, newest first: ['2d8ec627bbc02ce455c9d365af9fc196a971a427 ', 'd7538f4f75e660f004c6eaf423c5f15be3f36d7e ', '2d8ec627bbc02ce455c9d365af9fc196a971a427 ', '632eb8137fc74bb79a2e408e6790e0f2b4d7c8ea ']
+commit   ref=refs/heads/main    HEAD=other of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.8
+refresh  ref=refs/heads/main    HEAD=other of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.8
+commit   ref=refs/goodput/main  HEAD=main  of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.8
+refresh  ref=refs/goodput/main  HEAD=main  of 100: reverted=0 changed=0 rejected_behind=0 rejected_other=0 command_errors=0 but 0.23.8
+# exit 0, end 2026-12-29T01:08Z, load averages { 7.64 10.19 10.09 }
