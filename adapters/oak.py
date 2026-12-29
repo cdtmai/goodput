@@ -89,6 +89,7 @@ class OakBackend:
         self.built_on = {}   # proposal -> the main revision it contains
         self.contains = {}   # slot -> the main revision its files are based on
         self.copies = 0
+        self.unverified = None  # why main may hold content nobody verified
         self._serve()
         self.version = f"{VERSION} (`oak serve`, one clone per slot)"
 
@@ -214,13 +215,21 @@ class OakBackend:
 
     @staticmethod
     def _content(ws):
-        """Identity of every file outside Oak's own folder, ignored files included."""
+        """Identity of every file outside Oak's own folder, ignored files included.
+
+        As in a Git tree, only the kind and the executable bit of a mode count: Oak leaves a
+        newly committed file 0600 and writes it 0644 in a clone.
+        """
         digest = hashlib.sha256()
         for path in sorted(p for p in ws.rglob("*") if ".oak" not in p.relative_to(ws).parts):
-            if path.is_dir() and not path.is_symlink():
+            if path.is_symlink():
+                kind, data = "link", os.readlink(path).encode()
+            elif path.is_dir():
                 continue
-            data = os.readlink(path).encode() if path.is_symlink() else path.read_bytes()
-            digest.update(json.dumps([path.relative_to(ws).as_posix(), path.lstat().st_mode,
+            else:
+                kind = "executable" if path.stat().st_mode & 0o100 else "file"
+                data = path.read_bytes()
+            digest.update(json.dumps([path.relative_to(ws).as_posix(), kind,
                                       len(data)]).encode() + data)
         return digest.hexdigest()
 
@@ -235,16 +244,23 @@ class OakBackend:
         expected = self._internal(expected)
         with self.lock, (self.store / "publish.lock").open("w") as held:
             fcntl.flock(held, fcntl.LOCK_EX)
+            if self.unverified:
+                raise RuntimeError(self.unverified)
             if self._head() != expected:
                 return False
             if self.node(ws) != revision or self.tree(ws) != tree:
                 raise RuntimeError("unverified tree or revision")
             if self.built_on.get(revision) != expected:
                 raise RuntimeError("wrong parent")
-            self.oak(ws, "merge")
-            merged = self._head()
-            if self._content(self._save(merged)) != tree:
-                raise RuntimeError("main does not hold the verified content")
+            # From here a failure can leave main advanced, so it is never a stale rejection.
+            try:
+                self.oak(ws, "merge")
+                merged = self._head()
+                if self._content(self._save(merged)) != tree:
+                    raise RuntimeError("main does not hold the verified content")
+            except Exception as error:
+                self.unverified = f"main may have advanced to unverified content: {error}"
+                raise RuntimeError(self.unverified) from error
             self.revisions[revision] = merged
         return True
 

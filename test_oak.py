@@ -1,6 +1,9 @@
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 from adapters import oak
 from queue_run import replay
@@ -76,6 +79,41 @@ class Oak(unittest.TestCase):
         self.assertEqual((ws / "file").read_text(), "base\n")
         for name in ("extra", "cache/stale", ".oakignore"):
             self.assertFalse((ws / name).exists(), name)
+
+    def test_new_files_publish_directly(self):
+        ws = self.v.create_workspace(0)
+        (ws / "added").write_text("abc\n")
+        (ws / "tool").write_text("#!/bin/sh\n")
+        (ws / "tool").chmod(0o755)
+        revision = self.v.commit(ws, "add files")
+        tree = self.v.tree(ws)
+        self.assertTrue(self.v.publish(ws, revision, self.base, tree))
+        self.v.audit(revision, tree)
+        self.assertTrue((self.v.main / "tool").stat().st_mode & 0o100)
+
+    def test_competing_new_files_give_one_success_and_one_stale_rejection(self):
+        rivals = [self.edit(i, f"new{i}") for i in range(2)]
+        rivals = [(ws, revision, self.v.tree(ws)) for ws, revision in rivals]
+        start = threading.Barrier(len(rivals), timeout=60)
+
+        def publish(rival):
+            start.wait()
+            return self.v.publish(rival[0], rival[1], self.base, rival[2])
+
+        with ThreadPoolExecutor(len(rivals)) as pool:
+            self.assertEqual(sorted(pool.map(publish, rivals)), [False, True])
+
+    def test_a_failed_check_after_the_merge_stops_further_publication(self):
+        left, a = self.edit(0, "new-left")
+        right, b = self.edit(1, "new-right")
+        trees = self.v.tree(left), self.v.tree(right)
+        with mock.patch.object(self.v, "_save", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(RuntimeError, "may have advanced"):
+                self.v.publish(left, a, self.base, trees[0])
+        self.assertNotEqual(self.v._head(), self.base)
+        # Not False: a stale rejection would let a queue carry on over an unverified main.
+        with self.assertRaisesRegex(RuntimeError, "may have advanced"):
+            self.v.publish(right, b, self.base, trees[1])
 
     def test_groups_are_reported_as_unsupported(self):
         left, a = self.edit(0, "file")
