@@ -29,7 +29,7 @@ def storage(root):
         seen.add(key)
         parts = path.relative_to(root).parts
         # The Pijul adapter keeps its store and parent records at the top of the root.
-        bucket = ("metadata" if {".git",".jj",".pijul"} & set(parts) or parts[0] in ("store","parents") else
+        bucket = ("metadata" if {".git",".jj",".pijul",".oak"} & set(parts) or parts[0] in ("store","parents") else
                   "caches" if set(parts) & {"node_modules","target",".venv","__pycache__"}
                   else "files")
         counts[bucket] += st.st_blocks * 512

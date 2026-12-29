@@ -13,19 +13,19 @@ import bench
 import goodput
 import matched
 import setup_probe
-from adapters import CHALLENGERS, gitbutler, jj, pijul, sapling
+from adapters import CHALLENGERS, gitbutler, jj, oak, pijul, sapling
 from queue_run import replay, storage, POLICIES
 from vcs import BACKENDS, backend
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
-OPTIONAL = {"jj": jj, "pijul": pijul, "sapling": sapling, "gitbutler": gitbutler}
+OPTIONAL = {"jj": jj, "pijul": pijul, "sapling": sapling, "gitbutler": gitbutler, "oak": oak}
 INSTALLED = [name for name in BACKENDS if name not in OPTIONAL or OPTIONAL[name].executable()]
 
 
 class BackendContract(unittest.TestCase):
     def test_unimplemented_challengers_cannot_be_measured(self):
-        self.assertEqual(sorted(CHALLENGERS), ["oak"])
+        self.assertEqual(sorted(CHALLENGERS), [])
         for name in CHALLENGERS:
             with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
                 self.assertNotIn(name, BACKENDS)
@@ -46,7 +46,11 @@ class BackendContract(unittest.TestCase):
                 a = v.commit(left,"left")
                 (right/"file").write_text("right\n")
                 b = v.commit(right,"right")
-                self.assertFalse(v.assemble(base,[(left,a),(right,b)]))
+                if getattr(v,"max_group",None)==1:
+                    with self.assertRaises(NotImplementedError):
+                        v.assemble(base,[(left,a),(right,b)])
+                else:
+                    self.assertFalse(v.assemble(base,[(left,a),(right,b)]))
                 self.assertTrue(v.assemble(base,[(left,a)]))
                 self.assertEqual((v.main/"file").read_text(),"left\n")
                 tree = v.tree(left)
@@ -56,6 +60,7 @@ class BackendContract(unittest.TestCase):
                 self.assertFalse(v.publish(right,b,base,v.tree(right)))
                 v.audit(a,tree)
                 self.assertEqual((v.main/"file").read_text(),"left\n")
+                self.assertFalse(v.assemble(a,[(right,b)]))
 
     def repository(self, engine):
         tmp = tempfile.TemporaryDirectory()
@@ -162,7 +167,7 @@ class BackendContract(unittest.TestCase):
         for engine in INSTALLED:
             with self.subTest(engine=engine):
                 expected = list(getattr(BACKENDS[engine],"limits",()))
-                self.assertEqual(bool(expected),engine in ("gitbutler","pijul"))
+                self.assertEqual(bool(expected),engine in ("gitbutler","oak","pijul"))
                 self.assertEqual(replay("pooled",1,1,0,engine=engine)["limits"],expected)
                 self.assertEqual(bench.run("worktree","independent",1,engine=engine)["limits"],expected)
                 self.assertEqual(setup_probe.probe(1,True,0,engine=engine)["limits"],expected)
@@ -192,6 +197,9 @@ class BackendContract(unittest.TestCase):
     def test_shared_oracle(self):
         for engine in INSTALLED:
             for policy in POLICIES:
+                # A backend limited to one change per publication has no batched queue.
+                if policy=="batched_queue" and getattr(BACKENDS[engine],"max_group",None)==1:
+                    continue
                 for mode, expected in (("semantic",7),("textual",10)):
                     with self.subTest(engine=engine,policy=policy,mode=mode):
                         r = replay("pooled",2,5,0,engine=engine,policy=policy,

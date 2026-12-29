@@ -2,7 +2,7 @@
 
 [Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Landscape](../LANDSCAPE.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
-Git, Jujutsu, Pijul, Sapling and GitButler are registered. Oak is open to anyone who wants to try it, and there are no results for it: follow each project's own install page.
+Git, Jujutsu, Pijul, Sapling, GitButler and Oak are registered. There are no results for the last four: follow each project's own install page.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Expect `OK` and `['git', 'gitbutler', 'jj', 'pijul', 'sapling']`; the challenger cases run only where those programs are installed. The remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
+Expect `OK` and `['git', 'gitbutler', 'jj', 'oak', 'pijul', 'sapling']`; the challenger cases run only where those programs are installed. A green run says nothing about a system that is not registered and installed.
 
 ## Mapping checklist
 
@@ -28,7 +28,7 @@ Open an issue that says how your system does each operation in the [contract](..
 | `publish` | Can `main` advance only if it still equals the expected parent and the tested content? |
 | `audit` | How do you read back the final contents for verification? |
 
-Then fill in your starter in [adapters/](../adapters/), register the class in `BACKENDS` in [vcs.py](../vcs.py), remove it from `CHALLENGERS` (update the test that lists them) and run [test_contract.py](../test_contract.py). Keep scoring, fixtures and queue policy unchanged. Time every export or synchronisation step.
+Then add your class in [adapters/](../adapters/), register it in `BACKENDS` in [vcs.py](../vcs.py) and run [test_contract.py](../test_contract.py). Keep scoring, fixtures and queue policy unchanged. Time every export or synchronisation step.
 
 **A publishable finding** is either an adapter that passes the contract plus the tests for unresolved states, or a small reproducible example showing which operation cannot meet it. A documented gap counts.
 
@@ -58,9 +58,9 @@ The [adapter](../adapters/sapling.py) passes the contract on a native Git reposi
 
 ## C5 Oak
 
-[Install](https://oak.space/) · executable `oak`
+[Install](https://github.com/oakdotspace/oak/releases/tag/v0.109.1) · executable `oak`
 
-Merges are decided by a server. Establish whether you can run one locally, what it does on a raced merge, and whether a squash preserves enough to credit each task. Do not load-test the hosted service.
+The [adapter](../adapters/oak.py) passes the contract against a local `oak serve`, within the limits in the [mapping](../docs/oak/MAPPING.md); reproduce it on another host. The open gap is a publication that checks the expected parent on the server. Do not load-test the hosted service.
 
 ## C6 Matched comparison
 
