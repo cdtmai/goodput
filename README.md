@@ -21,7 +21,7 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project.
 
 ## Where we stand
 
-As of 29 December 2026. Everything measured so far uses **scripted edits in local repositories**, with Git and with adapters for five other systems, some of which publish through Git or with a weaker guarantee. No live agents have been run. One other system, Jujutsu through a hybrid adapter, has been timed against Git once, on a busy host.
+As of 29 December 2026. Everything measured so far uses **scripted edits in local repositories**, with Git and with adapters for five other systems, some of which publish through Git or with a weaker guarantee. No live agents have been run. Each of the five has been timed against Git once, on one macOS host, and nobody has reproduced it.
 
 | Question | Status | What we found | Still open | Evidence |
 | --- | --- | --- | --- | --- |
