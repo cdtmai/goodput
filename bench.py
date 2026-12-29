@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter as clock
 
-from vcs import backend, limits, BACKENDS
+from vcs import opened, limits, BACKENDS
 from workload import fixture, verify, quantile
 
 
@@ -29,9 +29,8 @@ def run(mode,kind,n,seed=1,engine="git"):
         raise ValueError("unknown setup")
     if not 1 <= n <= 100:
         raise ValueError("expected 1–100 workers")
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, opened(engine,Path(tmp),mode) as v:
         root = Path(tmp)
-        v = backend(engine,root,mode)
         v.init_repo()
         tasks = fixture(v.main,kind,n,seed)
         head = v.snapshot()

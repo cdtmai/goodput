@@ -102,7 +102,7 @@ class OakBackend:
             process = subprocess.Popen(
                 [self.exe, "serve", "-d", str(self.store / "server"), "-p", str(port),
                  "--host", "127.0.0.1"], env=self.env, stdout=log, stderr=log)
-        weakref.finalize(self, _stop, process)
+        self._stop_server = weakref.finalize(self, _stop, process)  # backstop for close()
         for _ in range(200):
             if process.poll() is not None:
                 break
@@ -111,7 +111,12 @@ class OakBackend:
                 return
             except OSError:
                 time.sleep(.05)
+        self.close()
         raise RuntimeError("oak serve did not start: " + (self.store / "serve.log").read_text())
+
+    def close(self):
+        """Stop the server. Safe to call more than once."""
+        self._stop_server()
 
     def oak(self, cwd, *args, check=True):
         p = subprocess.run([self.exe, *args], cwd=cwd, env=self.env, capture_output=True,

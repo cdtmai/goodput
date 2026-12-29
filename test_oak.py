@@ -1,3 +1,5 @@
+import gc
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -5,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
+import bench
+import setup_probe
 from adapters import oak
 from queue_run import replay
 from vcs import backend
@@ -16,6 +20,7 @@ class Oak(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.v = backend("oak", Path(tmp.name), "pooled")
+        self.addCleanup(self.v.close)
         self.v.init_repo()
         for name in ("file", "other"):
             (self.v.main / name).write_text("base\n")
@@ -122,6 +127,51 @@ class Oak(unittest.TestCase):
             self.v.assemble(self.base, [(left, a), (right, b)])
         with self.assertRaises(NotImplementedError):
             replay("pooled", 4, 2, 0, engine="oak", policy="batched_queue")
+
+
+@unittest.skipUnless(oak.executable(), "the tested Oak release is not installed")
+class OakServerLifetime(unittest.TestCase):
+    """The server stops when a run ends, without waiting for garbage collection."""
+
+    def setUp(self):
+        self.servers = []
+        start = subprocess.Popen
+
+        def record(args, **options):
+            process = start(args, **options)
+            if "serve" in args:
+                self.servers.append(process)
+            return process
+
+        patched = mock.patch("subprocess.Popen", side_effect=record)
+        patched.start()
+        self.addCleanup(patched.stop)
+        gc.disable()
+        self.addCleanup(gc.enable)
+
+    def assert_stopped(self, count):
+        self.assertEqual(len(self.servers), count)
+        self.assertEqual([p.poll() is None for p in self.servers], [False] * count)
+
+    def test_every_runner_stops_its_server(self):
+        for _ in range(2):
+            replay("pooled", 1, 1, 0, engine="oak")
+        bench.run("worktree", "independent", 1, engine="oak")
+        setup_probe.probe(1, True, 0, engine="oak")
+        self.assert_stopped(4)
+
+    def test_a_failed_run_stops_its_server(self):
+        with mock.patch.object(oak.OakBackend, "snapshot", side_effect=RuntimeError("boom")):
+            with self.assertRaisesRegex(RuntimeError, "boom"):
+                replay("pooled", 1, 1, 0, engine="oak")
+        self.assert_stopped(1)
+
+    def test_a_server_that_does_not_answer_is_stopped(self):
+        with mock.patch("socket.create_connection", side_effect=OSError), \
+                mock.patch("time.sleep"), tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RuntimeError, "did not start"):
+                backend("oak", Path(tmp), "pooled")
+        self.assert_stopped(1)
 
 
 if __name__ == "__main__":

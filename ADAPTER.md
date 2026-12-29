@@ -5,6 +5,7 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 ## Contract
 
 - The factory receives an empty disposable root and a mode. Return an explicit unsupported outcome for capabilities the backend cannot model. Never silently substitute a different backend.
+- A backend that starts a process defines close(). The runners call it through `vcs.opened`, before the root is removed.
 - init_repo creates the canonical checkout at main. The fixture writes ordinary files there. snapshot commits them and returns an immutable revision. Expose the backend version, workspace mode, storage implementation and export boundary.
 - create_workspace(wid) returns an isolated slot starting at base. refresh(ws, rev) discards prior scratch state and resets that slot to the exact revision. Concurrent slots must not mutate one another.
 - commit(ws, message) records the candidate and returns its immutable revision. tree(ws) returns its immutable content identity or raises on a dirty or unresolved state. Verification reads that exact checkout.
