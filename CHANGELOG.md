@@ -10,6 +10,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Added
 
+- A Pijul backend (`--engine pijul`). Its publish step is a cooperative lock, not a compare-and-swap: a writer bypassing it can leave `main` in an unverified state. No comparison has been recorded.
 - SourceFS in the landscape, with a [note on its availability and protocol](docs/sourcefs/AVAILABILITY.md). We found no public way to install it, so it is untested.
 - A Jujutsu backend (`--engine jj`) that passes the shared contract, with its own tests. It publishes to a Git ref in jj's store, because jj has no compare-and-swap for a bookmark; CI installs a pinned jj.
 - `matched.py`, a driver for paired Git and jj runs. Its first results are listed above.

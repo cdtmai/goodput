@@ -11,7 +11,7 @@ from pathlib import Path
 from time import perf_counter as clock, sleep
 
 from packing import domain, incompatible, extend
-from vcs import backend, BACKENDS
+from vcs import backend, limits, BACKENDS
 from workload import fixture, verify, quantile
 
 POLICIES = ("serial_queue","optimistic_rebase","batched_queue")
@@ -28,7 +28,8 @@ def storage(root):
             continue
         seen.add(key)
         parts = path.relative_to(root).parts
-        bucket = ("metadata" if {".git",".jj"} & set(parts) else
+        # The Pijul adapter keeps its store and parent records at the top of the root.
+        bucket = ("metadata" if {".git",".jj",".pijul"} & set(parts) or parts[0] in ("store","parents") else
                   "caches" if set(parts) & {"node_modules","target",".venv","__pycache__"}
                   else "files")
         counts[bucket] += st.st_blocks * 512
@@ -297,7 +298,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
             peak = max(peak,outstanding)
         extra = {k:after[k]-before[k] for k in before}
         total = len(credited)
-        return dict(valid=True,version=v.version,host=platform.system(),setup_s=setup,
+        return dict(valid=True,limits=list(getattr(v,"limits",())),version=v.version,host=platform.system(),setup_s=setup,
                     active_s=elapsed,verified=total,active_tasks_s=total/elapsed,
                     inclusive_tasks_s=total/(elapsed+setup),base_bytes=sum(before.values()),
                     setup_delta_bytes=extra,setup_amplification=sum(extra.values())/sum(before.values()),
@@ -344,5 +345,6 @@ if __name__=="__main__":
             try:
                 result = replay(mode,policy=policy,**args)
             except Exception as exc:
-                result = dict(valid=False,unsupported=isinstance(exc,NotImplementedError),error=str(exc))
+                result = dict(valid=False,unsupported=isinstance(exc,NotImplementedError),error=str(exc),
+                              limits=limits(args["engine"]))
             print(json.dumps(dict(mode=mode,policy=policy,**args,**result)),flush=True)

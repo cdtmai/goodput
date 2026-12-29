@@ -2,7 +2,7 @@
 
 [Team C](../../teams/C.md#c2-pijul) · [Backend contract](../../ADAPTER.md)
 
-**Finding: Pijul 1.0.0-beta.26 offers no way we found to advance `main` only if it still has the expected value.** There is no adapter and no timing. Observed once on macOS (arm64), on a two-file repository.
+**Finding: Pijul 1.0.0-beta.26 offers no way we found to advance `main` only if it still has the expected value.** There are no timing results. The [adapter](../../adapters/pijul.py) works around the gap with a cooperative lock, which is weaker than what the contract asks ([what that means](../../ADAPTER.md#pijul-mapping)). Observed once on macOS (arm64), on a two-file repository.
 
 Reproduce it with [probe.py](probe.py): `PIJUL_BIN=/path/to/pijul python3 docs/pijul/probe.py`. It was built with `cargo install pijul --version 1.0.0-beta.26 --locked`.
 

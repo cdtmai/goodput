@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import perf_counter as clock
 
-from vcs import backend, BACKENDS
+from vcs import backend, limits, BACKENDS
 from workload import fixture, verify, quantile
 
 
@@ -82,7 +82,7 @@ def run(mode,kind,n,seed=1,engine="git"):
         return dict(mode=mode,backend=engine,workload=kind,workers=n,seed=seed,verified=len(landed),
                     elapsed_s=elapsed,goodput_per_s=len(landed)/elapsed if valid else None,
                     valid=valid,p50_s=quantile(times,.5),p99_s=quantile(times,.99),
-                    extra_bytes=allocated(root)-before,version=v.version,
+                    extra_bytes=allocated(root)-before,version=v.version,limits=list(getattr(v,"limits",())),
                     host=platform.system()+" "+platform.machine(),events=events)
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
@@ -102,5 +102,6 @@ if __name__ == "__main__":
                     record = run(mode, workload, n, a.seed,a.engine)
                 except Exception as err:
                     record = dict(backend=a.engine,mode=mode, workload=workload, workers=n, seed=a.seed,
-                                  valid=False, error=str(err) or type(err).__name__)
+                                  valid=False, error=str(err) or type(err).__name__,
+                                  limits=limits(a.engine))
                 print(json.dumps(record), flush=True)

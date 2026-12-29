@@ -1,6 +1,6 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git and [Jujutsu](adapters/jj.py) are registered. Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py) and [Pijul](adapters/pijul.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)). Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
 
 ## Contract
 
@@ -12,6 +12,8 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 - publish(ws, revision, expected, tree) checks the tested tree and parent. Atomically advance canonical main only if its current value equals expected. Return false for a stale parent and raise on other failures. Never credit a private head or a deferred conflict. Include required export work in the publication cost.
 - audit(head, tree) checks the canonical target and makes its exact contents available at main for final verification. The shared runner owns task truth, retry limits and timing.
 
+A backend with a weaker guarantee lists it in `limits`. Every result record carries that list and `goodput.py bench` prints it as a warning.
+
 ## Jujutsu mapping
 
 The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git object store that is not colocated, one `jj workspace` per worker, and the modes `cold`, `pooled`, `worktree` and `serial-setup`. `clone` and `reflink` are unsupported.
@@ -20,6 +22,17 @@ The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git
 - Timings are for a hybrid, jj workspaces with Git publication, and every comparison must say so. Publication cost is a Git ref update, not a jj operation. jj supplies the workspaces, commits and reassembly. Git is also required, for publication and for the verified tree identity.
 - Nothing is pushed to another repository, so no remote publication cost is measured.
 - Each operation is one or more `jj` processes. Timings include the adapter's choice of commands, not only jj.
+
+## Pijul mapping
+
+The adapter needs pijul on PATH, or PIJUL_BIN set to it; CI uses 1.0.0-beta.26. It also needs `ssh-agent`, `ssh-add` and `ssh-keygen`: Pijul signs changes, and the adapter starts a private agent with a throwaway key. Modes are `cold`, `pooled`, `worktree` and `serial-setup`.
+
+- **Publication is not a compare-and-swap.** `publish` takes a file lock, compares the state of the store's `main`, applies the changes and checks the resulting state. It is atomic only among writers that take the lock. A writer running pijul directly between the comparison and the apply is merged in: `publish` raises, but `main` already holds a state nobody verified ([test_pijul.py](test_pijul.py)). Do not present Pijul results as equivalent to Git or Jujutsu.
+- A revision is the Pijul state identifier. Each is kept as a channel in a store repository.
+- A Pijul state has no parent. The parent check uses the adapter's own record of the state each revision was built on, so it trusts that record; Git and jj read the parent from the commit. `commit` refuses a checkout whose state the adapter did not leave, so it catches a change recorded or pulled with pijul directly **before** the commit starts. One recorded between that check and the adapter's own record is not detected and is published under the wrong parent ([test_pijul.py](test_pijul.py)). Someone writing to the store or the parent records can also defeat the check. The parent check therefore holds only when workspaces have no other writer, and is not equivalent to Git or jj.
+- Every workspace is a clone and every refresh is a new clone, because `reset` keeps untracked files and recorded changes. Store access is serialised. Timings reflect these choices as much as Pijul.
+- Unresolved conflicts are detected by the conflict report of `pull` and by conflict markers in files.
+- Nothing is pushed to a remote and nothing is exported to Git.
 
 ## Before comparing numbers
 

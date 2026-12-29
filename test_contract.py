@@ -1,21 +1,31 @@
+import contextlib
+import io
+import json
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from adapters import CHALLENGERS, jj
-from queue_run import replay, POLICIES
+import bench
+import goodput
+import matched
+import setup_probe
+from adapters import CHALLENGERS, jj, pijul
+from queue_run import replay, storage, POLICIES
 from vcs import BACKENDS, backend
 from workload import fixture, verify
 
-# jj is tested only where it is installed; CI installs it.
-INSTALLED = [name for name in BACKENDS if name != "jj" or jj.executable()]
+# A challenger is tested only where its program is installed.
+INSTALLED = [name for name in BACKENDS
+             if {"jj": jj, "pijul": pijul}.get(name) is None or {"jj": jj, "pijul": pijul}[name].executable()]
 
 
 class BackendContract(unittest.TestCase):
     def test_unimplemented_challengers_cannot_be_measured(self):
-        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak","pijul","sapling"])
+        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak","sapling"])
         for name in CHALLENGERS:
             with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
                 self.assertNotIn(name, BACKENDS)
@@ -133,6 +143,50 @@ class BackendContract(unittest.TestCase):
                 self.assertEqual(len(results["git"][0]),6 if conflict_mode=="none" else 3)
                 for engine,result in results.items():
                     self.assertEqual(result,results["git"],engine)
+
+    def test_project_folders_are_not_counted_as_metadata(self):
+        def blocks(*names):
+            return sum((root/n).lstat().st_blocks*512 for n in names)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("main/store/data","main/parents/data","store/data"):
+                (root/name).parent.mkdir(parents=True,exist_ok=True)
+                (root/name).write_bytes(b"x"*4096)
+            self.assertEqual(storage(root),dict(
+                metadata=blocks("store","store/data"), caches=0,
+                files=blocks("main","main/store","main/store/data","main/parents","main/parents/data")))
+
+    def test_every_record_carries_the_backend_limits(self):
+        for engine in INSTALLED:
+            with self.subTest(engine=engine):
+                expected = list(getattr(BACKENDS[engine],"limits",()))
+                self.assertEqual(bool(expected),engine=="pijul")
+                self.assertEqual(replay("pooled",1,1,0,engine=engine)["limits"],expected)
+                self.assertEqual(bench.run("worktree","independent",1,engine=engine)["limits"],expected)
+                self.assertEqual(setup_probe.probe(1,True,0,engine=engine)["limits"],expected)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    goodput.main(["bench","--engine",engine,"--agents","1","--rounds","1","--delay","0"])
+                self.assertEqual(out.getvalue().count("WARNING"),len(expected))
+
+    def test_failed_and_unsupported_records_carry_the_limits_too(self):
+        for engine in INSTALLED:
+            expected = list(getattr(BACKENDS[engine],"limits",()))
+            for script, args in (("queue_run.py",("--modes","clone","--workers","1","--rounds","1")),
+                                 ("bench.py",("--workers","101","--workloads","independent"))):
+                with self.subTest(engine=engine, script=script):
+                    done = subprocess.run([sys.executable,"-B",script,"--engine",engine,*args],
+                                          cwd=Path(__file__).parent,capture_output=True,text=True)
+                    rows = [json.loads(line) for line in done.stdout.splitlines()]
+                    for row in rows:
+                        if not row["valid"]:
+                            self.assertEqual(row["limits"],expected)
+                    if script=="bench.py" or engine=="pijul":
+                        self.assertFalse(all(row["valid"] for row in rows))
+            with self.subTest(engine=engine, script="matched.py"):
+                row = matched.trial(dict(next(matched.cells()),engine=engine,mode="nonsense"))
+                self.assertEqual((row["valid"],row["limits"]),(False,expected))
 
     def test_shared_oracle(self):
         for engine in INSTALLED:
