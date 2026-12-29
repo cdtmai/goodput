@@ -118,6 +118,17 @@ class Pijul(unittest.TestCase):
         self.v.audit(revision, revision)
         self.assertEqual((self.v.main / "other").read_text(), "base\nby hand\n")
 
+    def test_untracked_links_are_refused_whatever_they_point_to(self):
+        ws = self.v.create_workspace(0)
+        (self.v.root / "empty").mkdir()
+        for target in (self.v.root / "empty", self.v.root / "absent", ws / "file"):
+            link = ws / "link"
+            link.symlink_to(target)
+            with self.subTest(target=target.name), self.assertRaisesRegex(RuntimeError, "unrecorded"):
+                self.v.tree(ws)
+            link.unlink()
+        self.assertEqual(self.v.tree(ws), self.base)
+
     def test_copy_modes_are_unsupported(self):
         for mode in ("clone", "reflink"):
             with self.subTest(mode=mode), self.assertRaises(NotImplementedError):

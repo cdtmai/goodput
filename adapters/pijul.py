@@ -189,11 +189,12 @@ class PijulBackend:
         tracked = set(self.pijul(ws, "list").split("\n"))
         for path in ws.rglob("*"):
             name = path.relative_to(ws)
-            if name.parts[0] == ".pijul" or not path.is_file():
+            # A link is an entry of its own, whether it points at a file, a folder or nothing.
+            if name.parts[0] == ".pijul" or (path.is_dir() and not path.is_symlink()):
                 continue
             if name.as_posix() not in tracked:
                 raise RuntimeError(f"unrecorded file: {name}")
-            if re.search(rb"^(>>>>>>>|<<<<<<<) \d", path.read_bytes(), re.M):
+            if path.is_file() and re.search(rb"^(>>>>>>>|<<<<<<<) \d", path.read_bytes(), re.M):
                 raise RuntimeError(f"unresolved conflict: {name}")
         if self.pijul(ws, "diff").strip():
             raise RuntimeError("dirty verification checkout")
