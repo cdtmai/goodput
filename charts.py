@@ -268,10 +268,10 @@ def backend_ratios():
     systems = [name for name in SYSTEMS if name in MATCHED]
     fig, ax = plt.subplots(figsize=(8, 4.6))
     fig.subplots_adjust(left=0.19, right=0.98, top=0.76, bottom=0.23)
-    heading(fig, "The Git backend was faster than each adapter in every complete pair",
-            "Git ÷ adapter, verified tasks per second without setup. Dot: median pair. "
+    heading(fig, "Git beat each adapter in its own batch. This does not rank the adapters",
+            "Git ÷ adapter, verified tasks per second without setup. Dot: median ratio. "
             "Line: lowest to highest pair.\nEach adapter ran against Git in its own batch, "
-            "so do not compare the rows with each other.")
+            "so do not compare rows. Git won every complete pair.")
     highest = 0
     for row, name in enumerate(systems):
         ratios, planned = pair_ratios(records(MATCHED[name]), name)
@@ -293,9 +293,9 @@ def backend_ratios():
     ax.xaxis.grid(True, color=GRID)
     ax.set_axisbelow(True)
     ax.tick_params(length=0)
-    fig.text(0.01, 0.02, "One shared macOS host, 10 and 20 workers, independent edits, tiny "
-             "repositories. Hollow dot: publishes under a cooperative\nlock, a weaker guarantee "
-             "than Git's. Oak has no batched queue. Jujutsu ran earlier, on a busier host.",
+    fig.text(0.01, 0.02, "One shared macOS host, one session per batch, 10 and 20 workers, independent edits, "
+             "tiny repositories.\nHollow dot: publishes under a cooperative lock, a weaker guarantee than Git's. "
+             "Oak has no batched queue.\nJujutsu ran earlier, on a busier host.",
              fontsize=8.5, color=MUTED)
     save(fig, "c6-matched-adapter-ratios.png")
 
