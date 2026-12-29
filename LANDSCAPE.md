@@ -19,6 +19,7 @@ Systems, coordination layers and benchmarks that bear on the Goodput question. C
 | --- | --- | --- |
 | Anthropic Scion | A server-centric system with lock-free commits and server-side merges, without a global merge-queue lock. Conflicting changes are caught by later testing. [Article](https://www.anthropic.com/research/redesigning-source-control) | Internal, not released |
 | Cursor Origin | A hosted Git forge for agents with pull requests and CI. We found no documented concurrency model of its own. [Product page](https://cursor.com/origin) | Hosted, early beta |
+| SourceFS | A virtual filesystem over Git that fetches file contents when they are first needed. The vendor reports large checkout, network and disk savings on Android. Checked 29 December. [Availability and protocol](docs/sourcefs/AVAILABILITY.md) | Commercial; access on request |
 | Cursor agent-swarm VCS | An unnamed system built for agent swarms, where a separate agent resolves conflicts. Cursor reports peaks near 1,000 commits per second. [Article](https://cursor.com/blog/agent-swarm-model-economics) | Unreleased |
 
 [Google's Scion](https://github.com/GoogleCloudPlatform/scion) shares the name but is an open-source agent orchestrator, not a version-control system.
