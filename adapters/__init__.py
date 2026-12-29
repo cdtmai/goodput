@@ -1,4 +1,4 @@
 """Backends that do not work yet. Working ones are registered in vcs.BACKENDS."""
-from . import gitbutler, oak, sapling
+from . import gitbutler, oak
 
-CHALLENGERS = {module.NAME: module for module in (gitbutler, sapling, oak)}
+CHALLENGERS = {module.NAME: module for module in (gitbutler, oak)}
