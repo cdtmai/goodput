@@ -62,7 +62,7 @@ class Matched(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one backend"):
             matched.summary([oak[0], dict(oak[1], against="jj")])
         with self.assertRaisesRegex(ValueError, "not in the plan"):
-            matched.summary([dict(both_row, against=None) for both_row in oak[:2]])
+            matched.summary([{k: v for k, v in row.items() if k != "against"} for row in oak[:2]])
         both = [r for r in oak if r["engine"] == "oak"][:2]
         with self.assertRaisesRegex(ValueError, "different oak versions"):
             matched.summary([dict(both[0], version="1"), dict(both[1], version="2")])
