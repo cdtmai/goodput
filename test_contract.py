@@ -15,7 +15,7 @@ import matched
 import setup_probe
 from adapters import CHALLENGERS, gitbutler, jj, oak, pijul, sapling
 from queue_run import replay, storage, POLICIES
-from vcs import BACKENDS, backend
+from vcs import BACKENDS, backend, opened
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
@@ -35,8 +35,8 @@ class BackendContract(unittest.TestCase):
 
     def test_publication_and_recovery(self):
         for engine in INSTALLED:
-            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp:
-                v = backend(engine,Path(tmp),"pooled")
+            with self.subTest(engine=engine), tempfile.TemporaryDirectory() as tmp, \
+                    opened(engine,Path(tmp),"pooled") as v:
                 v.init_repo()
                 (v.main/"file").write_text("base\n")
                 base = v.snapshot()
@@ -66,6 +66,7 @@ class BackendContract(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         v = backend(engine,Path(tmp.name),"pooled")
+        self.addCleanup(getattr(v,"close",lambda: None))  # runs before the root is removed
         v.init_repo()
         (v.main/"file").write_text("base\n")
         return v, v.snapshot()
@@ -119,8 +120,7 @@ class BackendContract(unittest.TestCase):
         for kind,conflict_mode in (("independent","none"),("independent","textual"),("independent","semantic")):
             results = {}
             for engine in INSTALLED:
-                with tempfile.TemporaryDirectory() as tmp:
-                    v = backend(engine,Path(tmp),"pooled")
+                with tempfile.TemporaryDirectory() as tmp, opened(engine,Path(tmp),"pooled") as v:
                     v.init_repo()
                     tasks = fixture(v.main,kind,6,1,conflict_mode,.0 if conflict_mode=="none" else .5)
                     head = v.snapshot()
