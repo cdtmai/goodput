@@ -249,7 +249,59 @@ def coverage():
     save(fig, "benchmark-progress-matrix.png")
 
 
+MATCHED = {"jj": "matched-b2d0995.jsonl.xz", **{name: f"matched-{name}-f5e49df.jsonl.xz"
+                                              for name in ("pijul", "gitbutler", "sapling", "oak")}}
+
+
+def pair_ratios(rows, name):
+    """Git over adapter, verified tasks per second without setup, for each complete pair."""
+    cells = defaultdict(dict)
+    for r in rows:
+        key = r["workers"], r["mode"], r["policy"], r["seed"]
+        cells[key][r["engine"]] = r
+    ratios = [pair["git"]["active_tasks_s"] / pair[name]["active_tasks_s"]
+              for pair in cells.values() if pair["git"]["valid"] and pair[name]["valid"]]
+    return ratios, len(cells)
+
+
+def backend_ratios():
+    systems = [name for name in SYSTEMS if name in MATCHED]
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    fig.subplots_adjust(left=0.19, right=0.98, top=0.76, bottom=0.23)
+    heading(fig, "The Git backend was faster than each adapter in every complete pair",
+            "Git ÷ adapter, verified tasks per second without setup. Dot: median pair. "
+            "Line: lowest to highest pair.\nEach adapter ran against Git in its own batch, "
+            "so do not compare the rows with each other.")
+    highest = 0
+    for row, name in enumerate(systems):
+        ratios, planned = pair_ratios(records(MATCHED[name]), name)
+        mid = median(ratios)
+        highest = max(highest, *ratios)
+        ax.hlines(row, min(ratios), max(ratios), color=BLUE, linewidth=2)
+        weaker = LABELS[name] == "weaker"
+        ax.plot(mid, row, "o", markersize=8, color="white" if weaker else BLUE,
+                markeredgecolor=BLUE, markeredgewidth=2)
+        note = f"{mid:.1f}   ({len(ratios)} of {planned} pairs)"
+        ax.text(max(ratios) + 0.3, row, note, va="center", fontsize=8.5)
+        print(name, f"{mid:.1f} {min(ratios):.1f} {max(ratios):.1f} {len(ratios)}/{planned}")
+    ax.axvline(1, color=MUTED, linewidth=1, linestyle="--")
+    ax.text(1.15, -0.55, "equal to Git", fontsize=8, color=MUTED, va="center")
+    ax.set_yticks(range(len(systems)), [SYSTEMS[n] + " adapter" for n in systems])
+    ax.set_ylim(len(systems) - 0.4, -0.8)
+    ax.set_xlim(0, highest + 4.5)
+    ax.set_xlabel("Times as many verified tasks per second with the Git backend")
+    ax.xaxis.grid(True, color=GRID)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0)
+    fig.text(0.01, 0.02, "One shared macOS host, 10 and 20 workers, independent edits, tiny "
+             "repositories. Hollow dot: publishes under a cooperative\nlock, a weaker guarantee "
+             "than Git's. Oak has no batched queue. Jujutsu ran earlier, on a busier host.",
+             fontsize=8.5, color=MUTED)
+    save(fig, "c6-matched-adapter-ratios.png")
+
+
 if __name__ == "__main__":
     setup_failures()
     verifier_capacity()
     coverage()
+    backend_ratios()

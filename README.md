@@ -36,6 +36,8 @@ As of 29 December 2026. Everything measured so far uses **scripted edits in loca
 
 ![Which systems, scales and dimensions have been measured](results/charts/benchmark-progress-matrix.png)
 
+![Verified tasks per second of the Git backend relative to each of five adapters, in matched pairs](results/charts/c6-matched-adapter-ratios.png)
+
 Charts are computed from the committed records by [charts.py](charts.py). In the last one, pilot cells come from a few early runs whose correctness check was weaker than the current one ([protocol](PROTOCOL.md)).
 
 ## Quickstart
