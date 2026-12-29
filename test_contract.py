@@ -13,19 +13,19 @@ import bench
 import goodput
 import matched
 import setup_probe
-from adapters import CHALLENGERS, jj, pijul, sapling
+from adapters import CHALLENGERS, gitbutler, jj, pijul, sapling
 from queue_run import replay, storage, POLICIES
 from vcs import BACKENDS, backend
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
-OPTIONAL = {"jj": jj, "pijul": pijul, "sapling": sapling}
+OPTIONAL = {"jj": jj, "pijul": pijul, "sapling": sapling, "gitbutler": gitbutler}
 INSTALLED = [name for name in BACKENDS if name not in OPTIONAL or OPTIONAL[name].executable()]
 
 
 class BackendContract(unittest.TestCase):
     def test_unimplemented_challengers_cannot_be_measured(self):
-        self.assertEqual(sorted(CHALLENGERS), ["gitbutler","oak"])
+        self.assertEqual(sorted(CHALLENGERS), ["oak"])
         for name in CHALLENGERS:
             with self.subTest(engine=name), tempfile.TemporaryDirectory() as tmp:
                 self.assertNotIn(name, BACKENDS)
@@ -137,7 +137,8 @@ class BackendContract(unittest.TestCase):
                         head, published = revision, tree
                         landed.append(i)
                     v.audit(head,published)
-                    files = {p.name:p.read_bytes() for p in v.main.iterdir() if p.is_file()}
+                    files = {p.name:p.read_bytes() for p in v.main.iterdir()
+                             if p.is_file() and p.name != ".git"}  # a linked worktree has a .git file
                     results[engine] = (landed,files)
             with self.subTest(conflict_mode=conflict_mode):
                 self.assertEqual(len(results["git"][0]),6 if conflict_mode=="none" else 3)
@@ -161,7 +162,7 @@ class BackendContract(unittest.TestCase):
         for engine in INSTALLED:
             with self.subTest(engine=engine):
                 expected = list(getattr(BACKENDS[engine],"limits",()))
-                self.assertEqual(bool(expected),engine=="pijul")
+                self.assertEqual(bool(expected),engine in ("gitbutler","pijul"))
                 self.assertEqual(replay("pooled",1,1,0,engine=engine)["limits"],expected)
                 self.assertEqual(bench.run("worktree","independent",1,engine=engine)["limits"],expected)
                 self.assertEqual(setup_probe.probe(1,True,0,engine=engine)["limits"],expected)

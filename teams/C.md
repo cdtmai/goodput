@@ -2,7 +2,7 @@
 
 [Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Landscape](../LANDSCAPE.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
-Git, Jujutsu, Pijul and Sapling are registered. Two other systems are open to anyone who wants to try them, and there are no results for any of them: follow each project's own install page.
+Git, Jujutsu, Pijul, Sapling and GitButler are registered. Oak is open to anyone who wants to try it, and there are no results for it: follow each project's own install page.
 
 ## Before you start
 
@@ -13,7 +13,7 @@ python3 -m unittest -v test_contract
 python3 -c 'from vcs import BACKENDS; print(sorted(BACKENDS))'
 ```
 
-Expect `OK` and `['git', 'jj', 'pijul', 'sapling']`; the challenger cases run only where those programs are installed. Each remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
+Expect `OK` and `['git', 'gitbutler', 'jj', 'pijul', 'sapling']`; the challenger cases run only where those programs are installed. The remaining challenger has a starter file in [adapters/](../adapters/) that raises "not implemented". A green run says nothing about a system that is not registered and installed.
 
 ## Mapping checklist
 
@@ -48,7 +48,7 @@ The [adapter](../adapters/pijul.py) uses a cooperative lock because the [mapping
 
 [Install](https://docs.gitbutler.com/cli-guides/installation) · executable `but`
 
-Parallel branches can share one working directory, which the contract's isolated workspaces do not allow. Test a mode that isolates workers, or document the gap. The licence is source-available.
+The [adapter](../adapters/gitbutler.py) passes the contract with one `but` worktree per worker, publishing to a private Git ref ([mapping](../docs/gitbutler/MAPPING.md)); reproduce it, and [the ref race](../docs/gitbutler/ref_race.py), on another host. Parallel branches can share one working directory, which the contract's isolated workspaces do not allow, so that mode is untested. The licence is source-available.
 
 ## C4 Sapling
 

@@ -1,6 +1,6 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py), [Pijul](adapters/pijul.py) and [Sapling](adapters/sapling.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)). Starter files for the others are in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py), [Pijul](adapters/pijul.py), [Sapling](adapters/sapling.py) and [GitButler](adapters/gitbutler.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)), and GitButler publishes to a ref that is not one of its branches ([mapping](docs/gitbutler/MAPPING.md)). The starter file for the remaining one is in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
 
 ## Contract
 
@@ -14,7 +14,7 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 
 A backend with a weaker guarantee lists it in `limits`. Every result record carries that list and `goodput.py bench` prints it as a warning.
 
-**Ignored files are not covered equally.** The Git backend's `refresh` is `git reset --hard`, which leaves untracked and ignored files, and the jj backend leaves ignored files. Their `tree` checks do not see ignored files either. Pijul (a new clone) and Sapling (a purge) remove them. The scripted workloads create no such files, so recorded runs are unaffected; a workload that writes caches or build output needs this fixed first, and until then Git and jj must not be said to discard all scratch state.
+**Ignored files are not covered equally.** The Git backend's `refresh` is `git reset --hard`, which leaves untracked and ignored files, and the jj backend leaves ignored files. Their `tree` checks do not see ignored files either. Pijul (a new clone), Sapling (a purge) and GitButler (a new worktree) remove them. The scripted workloads create no such files, so recorded runs are unaffected; a workload that writes caches or build output needs this fixed first, and until then Git and jj must not be said to discard all scratch state.
 
 ## Jujutsu mapping
 
@@ -44,6 +44,10 @@ The adapter needs Sapling's `sl` on PATH, or SL_BIN set to it; CI uses 0.2.20261
 - Sapling supplies workspaces, commits and reassembly (`graft`, then `revert`). Results are a hybrid and every comparison must say so.
 - This is Git-compatible mode only. No Sapling server, virtual filesystem or remote is tested.
 - Each operation is one or more `sl` processes. Timings include the adapter's choice of commands.
+
+## GitButler mapping
+
+See [docs/gitbutler/MAPPING.md](docs/gitbutler/MAPPING.md). Publication is Git's compare-and-swap on `refs/goodput/main`, not on a branch: a running `but` command can move `refs/heads/main` backwards. Do not present GitButler results as publication to a GitButler branch.
 
 ## Before comparing numbers
 
