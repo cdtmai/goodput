@@ -56,7 +56,7 @@ The demo makes two edits that each pass alone and fail together: one switches to
 | --- | --- | --- |
 | Git worktrees and merge queues | Open source; hosted queues | Runnable baseline (the queue is our own local replay) |
 | Jujutsu | Open source | [Adapter](adapters/jj.py); no matched comparison |
-| Pijul | Open source | Open task C2 |
+| Pijul | Open source | [Mapped](docs/pijul/MAPPING.md): no conditional publish found; no adapter |
 | GitButler | Source-available | Open task C3 |
 | Sapling | Open source | Open task C4 |
 | Oak | Open source and hosted | Open task C5 |
