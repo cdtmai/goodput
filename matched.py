@@ -1,9 +1,13 @@
 """Matched engine runs: the same queue_run cells on each engine, every outcome kept.
 
-    python3 matched.py run OUT.jsonl
+    python3 matched.py run OUT.jsonl [--against NAME]
     python3 matched.py summary OUT.jsonl
 
 run needs a clean Git clone, so that the recorded commit is the code that ran.
+
+Each file compares Git with one other backend, jj unless --against names another. A cell a
+backend cannot run is recorded as unsupported and its pair is left out of both medians.
+Backends with weaker guarantees are named in the summary.
 
 Runs are sequential and the engine order is reversed on every other seed. jj results are a
 hybrid, jj workspaces with Git publication (ADAPTER.md), and compare this adapter rather
@@ -27,7 +31,7 @@ import queue_run
 import vcs
 from adapters import jj
 
-ENGINES, MODES, WORKERS = ("git", "jj"), ("pooled", "cold"), (10, 20)
+MODES, WORKERS = ("pooled", "cold"), (10, 20)
 POLICIES, SEEDS = ("serial_queue", "batched_queue"), (1, 2, 3, 4)
 OPERATIONS = ("init_repo", "snapshot", "create_workspace", "refresh", "commit", "assemble",
               "tree", "publish", "audit")
@@ -35,10 +39,11 @@ OPERATIONS = ("init_repo", "snapshot", "create_workspace", "refresh", "commit", 
 ENVIRONMENT = ("source", "git_version", "jj_version", "python", "platform", "machine", "cpus")
 
 
-def cells():
+def cells(against="jj"):
     """Every run in order. Neighbouring runs differ only by engine."""
+    engines = ("git", against)
     for seed, workers, mode, policy in itertools.product(SEEDS, WORKERS, MODES, POLICIES):
-        for engine in ENGINES if seed % 2 else ENGINES[::-1]:
+        for engine in engines if seed % 2 else engines[::-1]:
             yield dict(engine=engine, mode=mode, policy=policy, workers=workers, seed=seed,
                        rounds=2, delay=.05, kind="independent", retries=6, batch=4,
                        verify_slots=4)
@@ -100,10 +105,10 @@ def provenance():
                 machine=platform.machine(), cpus=os.cpu_count())
 
 
-def run(path, trials=None):
+def run(path, trials=None, against="jj"):
     host = provenance()
     with open(path, "x") as out:
-        for index, options in enumerate(trials or cells()):
+        for index, options in enumerate(trials or cells(against)):
             start = datetime.now(timezone.utc).isoformat(timespec="seconds")
             load = os.getloadavg()
             record = trial(options)
@@ -124,7 +129,14 @@ def summary(rows, expected=None):
     Refuses a row that is not in the plan, differs from its planned configuration, appears
     twice or was recorded elsewhere. Planned runs that are absent are listed.
     """
-    plan = {identity(c): c for c in (expected or cells())}
+    if expected is None:
+        others = sorted({r["engine"] for r in rows} - {"git"})
+        if len(others) > 1:
+            raise ValueError(f"one file compares Git with one backend, not {others}")
+        expected = cells(*others)
+    expected = list(expected)
+    engines = sorted({c["engine"] for c in expected}, key=lambda name: (name != "git", name))
+    plan = {identity(c): c for c in expected}
     found = {}
     for r in rows:
         key = identity(r)
@@ -139,13 +151,17 @@ def summary(rows, expected=None):
     mixed = [name for name in ENVIRONMENT if len({r.get(name) for r in rows}) > 1]
     if mixed:
         raise ValueError(f"rows were recorded under different {mixed}")
+    for engine in engines:
+        versions = {r["version"] for r in rows if r["engine"] == engine and r.get("version")}
+        if len(versions) > 1:
+            raise ValueError(f"rows were recorded with different {engine} versions: {sorted(versions)}")
     lines = ["workers mode policy engine pairs verified tasks/s tasks/s_with_setup setup_s"]
     left_out = []
     for cell in sorted({key[:3] for key in plan}):
         seeds = sorted({key[3] for key in plan if key[:3] == cell})
         complete = []
         for seed in seeds:
-            pair = {e: found.get((*cell, seed, e)) for e in ENGINES}
+            pair = {e: found.get((*cell, seed, e)) for e in engines}
             why = [f"{e} " + ("missing" if r is None else
                               "unsupported" if r.get("unsupported") else "invalid")
                    for e, r in pair.items() if r is None or not r["valid"]]
@@ -153,12 +169,16 @@ def summary(rows, expected=None):
                 left_out.append(" ".join(map(str, [*cell, f"seed={seed}:", ", ".join(why)])))
             else:
                 complete.append(pair)
-        for engine in ENGINES:
+        for engine in engines:
             values = [f"{median(p[engine][name] for p in complete):.3f}" if complete else "-"
                       for name in ("verified", "active_tasks_s", "inclusive_tasks_s", "setup_s")]
             lines.append(" ".join(map(str, [*cell, engine, f"{len(complete)}/{len(seeds)}", *values])))
     if left_out:
         lines += ["", "Left out of the medians:", *left_out]
+    limits = sorted({(r["engine"], limit) for r in rows for limit in r.get("limits") or ()})
+    if limits:
+        lines += ["", "Weaker guarantees, so these results are not equivalent:",
+                  *(f"{engine}: {limit}" for engine, limit in limits)]
     return "\n".join(lines)
 
 
@@ -166,9 +186,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=("run", "summary"))
     p.add_argument("path")
+    p.add_argument("--against", choices=sorted(set(vcs.BACKENDS) - {"git"}), default="jj",
+                   help="backend that run pairs with Git")
     a = p.parse_args()
     if a.command == "run":
-        run(a.path)
+        run(a.path, against=a.against)
     else:
         with open(a.path) as f:
             print(summary([json.loads(line) for line in f]))

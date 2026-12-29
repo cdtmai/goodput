@@ -6,6 +6,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Added
 
+- `matched.py --against NAME` pairs Git with any registered backend, one backend per file, and names weaker guarantees in the summary. No new results are recorded.
 - An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)). No comparison has been recorded.
 - A GitButler backend (`--engine gitbutler`) with one `but` worktree per worker. Canonical `main` is a private Git ref, because a running `but` command can move `refs/heads/main` back ([measured](docs/gitbutler/MAPPING.md)). No comparison has been recorded.
 - A Sapling backend (`--engine sapling`) in Git-compatible mode, with `sl` workspaces and commits and Git publication. No comparison has been recorded.

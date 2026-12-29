@@ -42,6 +42,27 @@ class Matched(unittest.TestCase):
         self.assertFalse(rows[-1]["valid"])
         self.assertIn("error", rows[-1])
 
+    def test_each_file_pairs_git_with_one_other_backend(self):
+        runs = list(matched.cells("oak"))
+        self.assertEqual({r["engine"] for r in runs}, {"git", "oak"})
+        self.assertEqual(len(runs), len(list(matched.cells())))
+        oak = [dict(r, valid=r["policy"] == "serial_queue", unsupported=r["policy"] != "serial_queue",
+                    verified=20, active_tasks_s=1, inclusive_tasks_s=1, setup_s=1,
+                    limits=["lock only"] if r["engine"] == "oak" else []) for r in runs]
+        for r in oak:
+            if r["engine"] == "git":
+                r.update(valid=True, unsupported=False)
+        text = matched.summary(oak)
+        self.assertIn("10 pooled serial_queue oak 4/4", text)
+        self.assertIn("10 pooled batched_queue git 0/4 -", text)
+        self.assertIn("oak unsupported", text)
+        self.assertIn("oak: lock only", text)
+        with self.assertRaisesRegex(ValueError, "one backend"):
+            matched.summary([dict(oak[0], engine="jj"), dict(oak[1], engine="oak")])
+        both = [r for r in oak if r["engine"] == "oak"][:2]
+        with self.assertRaisesRegex(ValueError, "different oak versions"):
+            matched.summary([dict(both[0], version="1"), dict(both[1], version="2")])
+
     def plan(self):
         """One cell, three seeds."""
         return [c for c in matched.cells()
