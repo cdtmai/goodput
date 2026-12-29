@@ -91,7 +91,8 @@ class SaplingBackend:
 
     def refresh(self, ws, rev):
         self.sl(ws, "goto", "--clean", rev)
-        self.sl(ws, "purge", "--files")
+        # Untracked and ignored files both count as scratch; versioned files are kept.
+        self.sl(ws, "purge", "--files", "--dirs", "--ignored")
 
     def commit(self, ws, message):
         self.sl(ws, "commit", "-m", message)
@@ -114,7 +115,8 @@ class SaplingBackend:
         return True
 
     def tree(self, ws):
-        status = self.sl(ws, "status").stdout
+        status = self.sl(ws, "status", "--modified", "--added", "--removed", "--deleted",
+                         "--unknown", "--ignored").stdout
         if status:
             raise RuntimeError(f"dirty or unresolved checkout: {status}")
         return self.git("rev-parse", "--verify", self.node(ws) + "^{tree}").stdout.strip()

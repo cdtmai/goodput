@@ -14,6 +14,8 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 
 A backend with a weaker guarantee lists it in `limits`. Every result record carries that list and `goodput.py bench` prints it as a warning.
 
+**Ignored files are not covered equally.** The Git backend's `refresh` is `git reset --hard`, which leaves untracked and ignored files, and the jj backend leaves ignored files. Their `tree` checks do not see ignored files either. Pijul (a new clone) and Sapling (a purge) remove them. The scripted workloads create no such files, so recorded runs are unaffected; a workload that writes caches or build output needs this fixed first, and until then Git and jj must not be said to discard all scratch state.
+
 ## Jujutsu mapping
 
 The adapter needs jj on PATH, or JJ_BIN set to it; CI uses 0.48.0. It uses a Git object store that is not colocated, one `jj workspace` per worker, and the modes `cold`, `pooled`, `worktree` and `serial-setup`. `clone` and `reflink` are unsupported.

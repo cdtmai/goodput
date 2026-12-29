@@ -31,6 +31,25 @@ class Sapling(unittest.TestCase):
         self.assertEqual((ws / "other").read_text(), "base\n")
         self.assertFalse((ws / "extra").exists())
 
+    def test_refresh_discards_ignored_files_and_keeps_versioned_ones(self):
+        ws = self.v.create_workspace(0)
+        (ws / ".gitignore").write_text("cache/\n*.log\n")
+        (ws / "tracked.log").write_text("versioned\n")
+        self.v.sl(ws, "add", ".gitignore")
+        self.v.sl(ws, "add", "tracked.log")
+        revision = self.v.commit(ws, "ignore rules")
+        (ws / "cache").mkdir()
+        (ws / "cache" / "stale").write_text("scratch\n")
+        (ws / "stale.log").write_text("scratch\n")
+        (ws / "plain").write_text("scratch\n")
+        with self.assertRaisesRegex(RuntimeError, "dirty"):
+            self.v.tree(ws)
+        self.v.refresh(ws, revision)
+        for name in ("cache/stale", "stale.log", "plain"):
+            self.assertFalse((ws / name).exists(), name)
+        self.assertEqual((ws / "tracked.log").read_text(), "versioned\n")
+        self.v.tree(ws)
+
     def test_only_a_direct_child_of_expected_is_published(self):
         ws, first = self.edit(0, "file")
         (ws / "other").write_text("second\n")
