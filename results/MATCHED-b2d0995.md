@@ -13,11 +13,14 @@ This compares two adapters on tiny repositories with independent edits. It is no
 
 `python3 matched.py run` at commit `b2d09958c4fabe5ea9ea59249485e1f6c9ec3170`, 28 December 2026, from a clean clone. 64 runs: 10 and 20 workers, pooled and cold, serial and batched queue, four seeds, two rounds of independent edits, 0.05 s check delay, 4 verifier slots. Git 2.55.0, jj 0.48.0, Python 3.14.3, macOS 27.2.1 arm64, 12 CPUs.
 
-```sh
-xz -dk results/matched-b2d0995.jsonl.xz && python3 matched.py summary results/matched-b2d0995.jsonl
-```
+A summary checks rows against its version's plan, so run it from the recorded commit. The archives were committed after that commit: unpack one outside both checkouts and give the old summarizer its path. From the root of a checkout that has the archives:
 
-Run the summary at the recorded commit: it compares rows with that version's plan.
+```sh
+git worktree add --detach ../goodput-b2d0995 b2d09958c4fabe5ea9ea59249485e1f6c9ec3170
+xz -dc results/matched-b2d0995.jsonl.xz > ../matched-b2d0995.jsonl
+(cd ../goodput-b2d0995 && python3 -B matched.py summary ../matched-b2d0995.jsonl)
+git worktree remove ../goodput-b2d0995
+```
 
 ## Results
 

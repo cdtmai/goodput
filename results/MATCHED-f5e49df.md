@@ -24,11 +24,16 @@ Each adapter is compared only with the Git runs in its own batch. The batches ra
 | Pijul | 1.0.0-beta.26, built with `cargo install --locked` | 3.5 to 6.9 (4.4) |
 | Oak | 0.109.1 release binary, client and local server | 3.2 to 5.2 (4.0) |
 
-Recalculate from the repository root, at the recorded commit, since a summary checks rows against that version's plan and prints that version's operation mapping:
+A summary checks rows against its version's plan, so run it from the recorded commit. The archives were committed after that commit: unpack one outside both checkouts and give the old summarizer its path. From the root of a checkout that has the archives:
 
 ```sh
-xz -dk results/matched-oak-f5e49df.jsonl.xz && python3 matched.py summary results/matched-oak-f5e49df.jsonl
+git worktree add --detach ../goodput-f5e49df f5e49df5e8216902068f938522d55849c06c20cd
+xz -dc results/matched-oak-f5e49df.jsonl.xz > ../matched-oak-f5e49df.jsonl
+(cd ../goodput-f5e49df && python3 -B matched.py summary ../matched-oak-f5e49df.jsonl)
+git worktree remove ../goodput-f5e49df
 ```
+
+The other three batches work the same way. That version also prints the operation mapping.
 
 Records: [Sapling](matched-sapling-f5e49df.jsonl.xz) · [GitButler](matched-gitbutler-f5e49df.jsonl.xz) · [Pijul](matched-pijul-f5e49df.jsonl.xz) · [Oak](matched-oak-f5e49df.jsonl.xz)
 
