@@ -120,6 +120,18 @@ class Oak(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "may have advanced"):
             self.v.publish(right, b, self.base, trees[1])
 
+    def test_an_ignored_file_in_a_nested_oak_folder_changes_the_tree(self):
+        """Status says nothing about an ignored file, so only the fingerprint can show it."""
+        ws = self.v.create_workspace(0)
+        # The ignore rule has to be committed, or the rule itself makes the checkout dirty.
+        (ws / ".oakignore").write_text("data\n")
+        self.v.commit(ws, "ignore data")
+        clean = self.v.tree(ws)
+        (ws / "project" / ".oak").mkdir(parents=True)
+        (ws / "project" / ".oak" / "data").write_text("unseen\n")
+        self.assertEqual(self.v.oak(ws, "status", "--porcelain").stdout, "")
+        self.assertNotEqual(self.v.tree(ws), clean)
+
     def test_groups_are_reported_as_unsupported(self):
         left, a = self.edit(0, "file")
         right, b = self.edit(1, "other")
