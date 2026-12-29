@@ -21,14 +21,14 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project.
 
 ## Where we stand
 
-As of 28 December 2026. Everything measured so far uses **scripted edits on local Git**. No live agents have been run and no other system has been benchmarked.
+As of 29 December 2026. Everything measured so far uses **scripted edits in local repositories**, with Git or with a hybrid of jj workspaces and Git publication. No live agents have been run. One other system, Jujutsu through a hybrid adapter, has been timed against Git once, on a busy host.
 
 | Question | Status | What we found | Still open | Evidence |
 | --- | --- | --- | --- | --- |
 | Where does workspace setup break? | **Observed** on one macOS host | Adding worktrees one at a time: 0 of 300 trials failed. Concurrently: failures at every tested level from 5 to 50 workers, reaching 15 and 17 of 30 trials at 50. | Cause; a Linux control; other hosts | [Note](results/SETUP-dcfd.md) |
 | Do more verifier slots land more work? | **Inconclusive** | No answer from 62 valid runs with 1 to 20 slots on a busy host, with checks that add no delay. | A repeat with slower checks on a quiet host | [Note](results/CAPACITY-dcfd.md) |
 | Which failures matter in real work? | **Open** | One synthetic example, no real incident yet. | [Share one](INCIDENT.md) | [Case 001](cases/001-timeout-unit-mismatch/README.md) |
-| Can another system do better than Git? | **Open** | No matched runs yet. A Jujutsu adapter passes the contract, publishing through a Git ref; Pijul (weaker, lock-based publish), Sapling (Git-compatible mode) and GitButler (publishing to a private Git ref) adapters pass the same tests with no matched runs, as does Oak (lock-based publish, one change at a time). | [Team C](teams/C.md) | [Landscape](LANDSCAPE.md) |
+| Can another system do better than Git? | **Open**; matched runs on one host | With 10 and 20 workers and independent edits, the Git backend delivered verified tasks faster than each of five adapters in every complete pair ([jj](results/MATCHED-b2d0995.md), [Sapling, GitButler, Pijul and Oak](results/MATCHED-f5e49df.md)). That compares these adapters, not the tools, and Pijul and Oak publish with a weaker guarantee. | A quiet host; conflicting edits; reproduction | [Team C](teams/C.md) |
 
 ![Share of trials in which concurrent git worktree add failed, by worker count](results/charts/b2-worktree-setup-failures.png)
 
@@ -55,11 +55,11 @@ The demo makes two edits that each pass alone and fail together: one switches to
 | System | Kind | Where it stands here |
 | --- | --- | --- |
 | Git worktrees and merge queues | Open source; hosted queues | Runnable baseline (the queue is our own local replay) |
-| Jujutsu | Open source | [Adapter](adapters/jj.py); no matched comparison |
-| Pijul | Open source | [Adapter](adapters/pijul.py) with a [weaker publish guarantee](docs/pijul/MAPPING.md); no matched comparison |
-| GitButler | Source-available | [Adapter](adapters/gitbutler.py), [publishes to a private ref](docs/gitbutler/MAPPING.md); no matched comparison |
-| Sapling | Open source | [Adapter](adapters/sapling.py), Git-compatible mode; no matched comparison |
-| Oak | Open source and hosted | [Adapter](adapters/oak.py) for a local `oak serve`, with a [weaker publish guarantee](docs/oak/MAPPING.md); no matched comparison |
+| Jujutsu | Open source | [Adapter](adapters/jj.py); [matched run](results/MATCHED-b2d0995.md) |
+| Pijul | Open source | [Adapter](adapters/pijul.py) with a [weaker publish guarantee](docs/pijul/MAPPING.md); [matched run](results/MATCHED-f5e49df.md) |
+| GitButler | Source-available | [Adapter](adapters/gitbutler.py), [publishes to a private ref](docs/gitbutler/MAPPING.md); [matched run](results/MATCHED-f5e49df.md) |
+| Sapling | Open source | [Adapter](adapters/sapling.py), Git-compatible mode; [matched run](results/MATCHED-f5e49df.md) |
+| Oak | Open source and hosted | [Adapter](adapters/oak.py) for a local `oak serve`, with a [weaker publish guarantee](docs/oak/MAPPING.md); [matched run](results/MATCHED-f5e49df.md) |
 | Anthropic Scion | Internal | Reference design, not runnable |
 | Cursor Origin | Hosted forge | Reference design, not in local runs |
 | Cursor agent-swarm VCS | Unreleased | Reference design, not runnable |

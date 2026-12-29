@@ -7,8 +7,10 @@ Start at the claim you want to check. Run commands from the repository root. A *
 | What did the first local bursts measure? | [Pilot](../docs/pilot/SMOKE.md) | [Burst runs](bursts.jsonl) · [Control](control.jsonl) · [Plot](bursts.png) |
 | Did worktree creation fail without edits? | [Provisioning and drain](../docs/pilot/FINDINGS.md) | [One file](setup-bced.jsonl) · [Matched](matched-bced.jsonl) · [Immediate edit](overlap-bced.jsonl) · [Queue](queue-bced.jsonl) · [Drain](drain-bced.jsonl) |
 | Does the setup failure occur on macOS? | [B2 on macOS](SETUP-02fe.md) | [Setup](setup-02fe.jsonl) |
+| How do the Git and jj adapters compare? (busy host) | [C6 on macOS](MATCHED-b2d0995.md) | [Runs](matched-b2d0995.jsonl.xz) |
 | Do more verifier slots change what lands? (inconclusive) | [B1 on macOS](CAPACITY-dcfd.md) | [Runs](capacity-dcfd.jsonl.xz) · [Commit probe](probe-dcfd.jsonl) |
 | At what worker count does setup fail on macOS? | [B2 by worker count](SETUP-dcfd.md) | [25 and 50](setup-dcfd.jsonl) · [5 to 15](setup-narrow-dcfd.jsonl) |
+| How did four more adapters compare with Git? | [C6 matched batches](MATCHED-f5e49df.md) | [Sapling](matched-sapling-f5e49df.jsonl.xz) · [GitButler](matched-gitbutler-f5e49df.jsonl.xz) · [Pijul](matched-pijul-f5e49df.jsonl.xz) · [Oak](matched-oak-f5e49df.jsonl.xz) |
 | How did policies respond to extra verification time? | [Policy comparison](../docs/pilot/POLICIES.md) | [50 ms](policies-7430.jsonl) · [0 ms](zero-7430.jsonl) |
 | When did larger batches slow down? | [Load and conflicts](../docs/pilot/SWEEPS.md) | [Load](load-1812.jsonl) · [Conflicts](conflicts-1812.jsonl) |
 | Did early checks or a different pool size help? | [Packing](../docs/pilot/PACKING.md) | [Strategies](strategies-1014.jsonl) · [Pools](pools-1014.jsonl) · [Order](fanout-1014.jsonl) |

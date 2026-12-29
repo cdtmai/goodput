@@ -4,15 +4,20 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ## [Unreleased]
 
+### Results
+
+- macOS, 10 and 20 workers: the Git backend delivered verified tasks faster than the Sapling, GitButler, Pijul and Oak adapters in every complete pair; median ratios excluding setup were 13.1, 7.4, 3.2 and 3.3. Oak ran the serial queue only. This compares adapters, not tools ([note](results/MATCHED-f5e49df.md)).
+- macOS, busy host, 10 and 20 workers: the jj adapter delivered verified tasks more slowly than the Git backend in all 31 complete pairs (Git 1.7 to 7.6 times faster excluding setup, 1.8 to 7.0 including it). A 32nd pair is excluded because its Git run failed in `git worktree add`. This compares adapters, not tools ([note](results/MATCHED-b2d0995.md)).
+
 ### Added
 
-- `matched.py --against NAME` pairs Git with any registered backend, one backend per file, and names weaker guarantees in the summary. No new results are recorded.
-- An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)). No comparison has been recorded.
-- A GitButler backend (`--engine gitbutler`) with one `but` worktree per worker. Canonical `main` is a private Git ref, because a running `but` command can move `refs/heads/main` back ([measured](docs/gitbutler/MAPPING.md)). No comparison has been recorded.
-- A Sapling backend (`--engine sapling`) in Git-compatible mode, with `sl` workspaces and commits and Git publication. No comparison has been recorded.
-- A Pijul backend (`--engine pijul`). Its publish step is a cooperative lock, not a compare-and-swap: a writer bypassing it can leave `main` in an unverified state. No comparison has been recorded.
-- A Jujutsu backend (`--engine jj`) that passes the shared contract, with its own tests. It publishes to a Git ref in jj's store, because jj has no compare-and-swap for a bookmark; CI installs a pinned jj. No comparison with Git has been recorded yet.
-- `matched.py`, a driver for paired Git and jj runs. No results from it are recorded.
+- `matched.py --against NAME` pairs Git with any registered backend, one backend per file, and names weaker guarantees in the summary.
+- An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)).
+- A GitButler backend (`--engine gitbutler`) with one `but` worktree per worker. Canonical `main` is a private Git ref, because a running `but` command can move `refs/heads/main` back ([measured](docs/gitbutler/MAPPING.md)).
+- A Sapling backend (`--engine sapling`) in Git-compatible mode, with `sl` workspaces and commits and Git publication.
+- A Pijul backend (`--engine pijul`). Its publish step is a cooperative lock, not a compare-and-swap: a writer bypassing it can leave `main` in an unverified state.
+- A Jujutsu backend (`--engine jj`) that passes the shared contract, with its own tests. It publishes to a Git ref in jj's store, because jj has no compare-and-swap for a bookmark; CI installs a pinned jj.
+- `matched.py`, a driver for paired Git and jj runs. Its first results are listed above.
 - This changelog.
 - A progress table, a navigation guide and three charts in the README, rebuilt from committed records by `charts.py`.
 - A first [Pijul mapping](docs/pijul/MAPPING.md) of the backend contract with a probe script. It found no way to publish only if `main` is unchanged; remotes and hooks are untested, and there is no adapter.

@@ -126,6 +126,10 @@ def verifier_capacity():
 
 SYSTEMS = {"git": "Git worktrees", "jj": "Jujutsu", "pijul": "Pijul",
            "gitbutler": "GitButler", "sapling": "Sapling", "oak": "Oak"}
+# How a matched backend's measured cells are marked: "hybrid" publishes through Git,
+# "weaker" publishes under a cooperative lock instead of a compare-and-swap.
+LABELS = {"jj": "hybrid", "sapling": "hybrid", "gitbutler": "hybrid",
+          "pijul": "weaker", "oak": "weaker"}
 # Record fields that show a dimension was measured, per kind of evidence.
 QUEUE_FIELDS = [("active_tasks_s",), ("land_p99_s", "events"), ("attempts_per_task", "stale_rejections"),
                 ("verified", "valid"), ("setup_s", "setup_delta_bytes")]
@@ -135,8 +139,9 @@ BURST_FIELDS = [("goodput_per_s",), ("p99_s", "events"), ("events",), ("verified
 def evidence():
     """Valid records that can fill a matrix cell, selected by content, not by hand.
 
-    Returns (sprint, pilot): queue_run records on worktree slots from the archived
-    sprint runs, and early bench.py records that created worktrees.
+    Returns (sprint, pilot, others): queue_run records on worktree slots from the archived
+    sprint runs, early bench.py records that created worktrees, and each other backend's
+    runs from the matched batches.
     """
     sprint = []
     for run in records("capacity-dcfd.jsonl.xz"):
@@ -146,14 +151,19 @@ def evidence():
                 sprint.append(record)
     pilot = [r for name in ("bursts.jsonl", "control.jsonl") for r in records(name)
              if r.get("valid") and r.get("mode") in ("worktree", "serial-setup")]
-    # Stop rather than draw a stale matrix if another backend's results are committed.
+    others = {name: [] for name in LABELS}
+    # Stop rather than draw a stale matrix if unclassified results are committed.
     for path in sorted(RESULTS.glob("*.jsonl*")):
         for row in records(path.name):
             for r in row.get("records", [row]):
                 backend = r.get("engine") or r.get("backend") or "git"
-                if backend != "git":
+                if backend == "git":
+                    continue
+                if not (backend in LABELS and path.name.startswith("matched-")):
                     raise SystemExit(f"{path.name}: results for '{backend}'; add its criteria to coverage()")
-    return sprint, pilot
+                if r.get("valid"):
+                    others[backend].append(r)
+    return sprint, pilot, others
 
 
 def cell(rows, fields, dimension, complete):
@@ -188,17 +198,27 @@ def git_cells(sprint, pilot, low, high):
 
 
 def coverage():
-    """Every cell is computed from the selected records. Other systems have none."""
-    sprint, pilot = evidence()
+    """Every cell is computed from the selected records. Systems without records have none."""
+    sprint, pilot, others = evidence()
     columns = ["Throughput", "Latency", "Contention", "Correctness", "Workspace\ncost"]
     systems = list(SYSTEMS.values())
     git = {title: git_cells(sprint, pilot, low, high) for title, low, high in
            (("10 and 20 workers", 10, 20), ("100 workers", 100, 100), ("1,000 workers", 1000, 1000))}
+    # Other backends' cells come only from the matched runs, which cover 10 and 20 workers.
+    other = {}
+    for name, rows in others.items():
+        if rows:
+            values = [LABELS[name] if v == "yes" else v for v in git_cells(rows, [], 10, 20)]
+            other[SYSTEMS[name]] = {"10 and 20 workers": values}
     for title, values in git.items():
         print(title, values)
+    for system, values in other.items():
+        print(system, values["10 and 20 workers"])
     style = {"yes": (BLUE, "white", "recorded"), "part": (PALE_BLUE, INK, "no RAM"),
              "pilot": (PALE_BLUE, INK, "pilot"), "old": (PALE_BLUE, INK, "older\ncheck"),
              "bare": (PALE_BLUE, INK, "pilot,\nno RAM"),
+             "hybrid": (PALE_BLUE, INK, "hybrid"),
+             "weaker": (PALE_BLUE, INK, "weaker\npublish"),
              "none": (PALE_GRAY, MUTED, "-")}
 
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.2), sharey=True)
@@ -208,7 +228,8 @@ def coverage():
     for ax, (scale, row_values) in zip(axes, git.items()):
         for row, system in enumerate(systems):
             for col in range(len(columns)):
-                fill, ink, label = style[row_values[col] if system == "Git worktrees" else "none"]
+                values = row_values if system == "Git worktrees" else other.get(system, {}).get(scale)
+                fill, ink, label = style[values[col] if values else "none"]
                 ax.add_patch(Rectangle((col + 0.03, row + 0.05), 0.94, 0.9, color=fill, linewidth=0))
                 ax.text(col + 0.5, row + 0.5, label, ha="center", va="center", color=ink, fontsize=8)
         ax.set_xlim(0, len(columns))
@@ -221,7 +242,9 @@ def coverage():
         for spine in ax.spines.values():
             spine.set_visible(False)
     fig.text(0.01, 0.02, "pilot: a few early Linux burst runs, some of which failed during setup. older check: "
-             "those runs predate today's stronger final-state checks. -: not measured.",
+             "those runs\n"
+             "predate today's stronger final-state checks. hybrid: publishes through Git. weaker publish: a cooperative "
+             "lock. -: not measured.",
              fontsize=8.5, color=MUTED)
     save(fig, "benchmark-progress-matrix.png")
 
