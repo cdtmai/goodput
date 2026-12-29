@@ -46,7 +46,7 @@ class Matched(unittest.TestCase):
         runs = list(matched.cells("oak"))
         self.assertEqual({r["engine"] for r in runs}, {"git", "oak"})
         self.assertEqual(len(runs), len(list(matched.cells())))
-        oak = [dict(r, valid=r["policy"] == "serial_queue", unsupported=r["policy"] != "serial_queue",
+        oak = [dict(r, against="oak", valid=r["policy"] == "serial_queue", unsupported=r["policy"] != "serial_queue",
                     verified=20, active_tasks_s=1, inclusive_tasks_s=1, setup_s=1,
                     limits=["lock only"] if r["engine"] == "oak" else []) for r in runs]
         for r in oak:
@@ -57,11 +57,37 @@ class Matched(unittest.TestCase):
         self.assertIn("10 pooled batched_queue git 0/4 -", text)
         self.assertIn("oak unsupported", text)
         self.assertIn("oak: lock only", text)
+        self.assertIn("oak publish: oak merge under a lock", text)
+        self.assertNotIn("jj publish", text)
         with self.assertRaisesRegex(ValueError, "one backend"):
-            matched.summary([dict(oak[0], engine="jj"), dict(oak[1], engine="oak")])
+            matched.summary([oak[0], dict(oak[1], against="jj")])
+        with self.assertRaisesRegex(ValueError, "not in the plan"):
+            matched.summary([dict(both_row, against=None) for both_row in oak[:2]])
         both = [r for r in oak if r["engine"] == "oak"][:2]
         with self.assertRaisesRegex(ValueError, "different oak versions"):
             matched.summary([dict(both[0], version="1"), dict(both[1], version="2")])
+
+    def test_an_interrupted_file_keeps_its_comparison(self):
+        first = next(matched.cells("oak"))
+        self.assertEqual(first["engine"], "git")
+        row = dict(first, against="oak", valid=True, verified=20, active_tasks_s=1,
+                   inclusive_tasks_s=1, setup_s=1)
+        text = matched.summary([row])
+        self.assertIn("seed=1: oak missing", text)
+        self.assertNotIn(" jj 0/4", text)
+        self.assertNotIn("jj publish", text)
+        with self.assertRaises(ValueError):
+            matched.summary([])
+
+    def test_every_backend_has_a_stated_mapping(self):
+        self.assertEqual(set(matched.MAPPING), set(matched.vcs.BACKENDS))
+
+    def test_a_backend_without_batches_is_unsupported_before_any_work(self):
+        # One worker could only ever form single-change groups.
+        options = dict(next(matched.cells("oak")), engine="oak", policy="batched_queue", workers=1)
+        record = matched.trial(options)
+        self.assertEqual((record["valid"], record["unsupported"], record["operations"]),
+                         (False, True, {}))
 
     def plan(self):
         """One cell, three seeds."""

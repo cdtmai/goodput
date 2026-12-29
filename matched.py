@@ -35,6 +35,37 @@ MODES, WORKERS = ("pooled", "cold"), (10, 20)
 POLICIES, SEEDS = ("serial_queue", "batched_queue"), (1, 2, 3, 4)
 OPERATIONS = ("init_repo", "snapshot", "create_workspace", "refresh", "commit", "assemble",
               "tree", "publish", "audit")
+# What each backend does inside the timed operations, shown with every summary. Keep it true
+# to the adapters: throughput is that of this workflow, not of the version-control system.
+MAPPING = {
+    "git": ("setup and reset: git worktree add; git reset --hard, which keeps untracked files",
+            "integrate and verify: cherry-pick; git status and the commit's tree",
+            "publish: compare-and-swap of refs/heads/main"),
+    "jj": ("setup and reset: jj workspace add; jj new and abandon",
+           "integrate and verify: jj duplicate and restore; jj log and the Git tree",
+           "publish: Git compare-and-swap of refs/heads/main, not a jj operation"),
+    "sapling": ("setup and reset: sl worktree add; sl goto --clean and purge",
+                "integrate and verify: sl graft and revert; sl status and the Git tree",
+                "publish: Git compare-and-swap of refs/heads/main, not a Sapling operation"),
+    "pijul": ("setup and reset: a new pijul clone each time",
+              "integrate and verify: pijul pull; pijul state, file scan and diff",
+              "publish: pijul apply under a file lock, not a compare-and-swap; commit also "
+              "copies the change to a store"),
+    "gitbutler": ("setup and reset: but worktree new; reset removes and recreates the worktree",
+                  "integrate and verify: but pick and uncommit; git status and the Git tree",
+                  "publish: Git compare-and-swap of refs/goodput/main, not a GitButler branch"),
+    "oak": ("setup and reset: file copy of a saved clone and a branch rename",
+            "integrate and verify: oak switch and pull, one change; oak status and a hash of "
+            "the files; commit also pushes to a local oak serve",
+            "publish: oak merge under a lock, not a compare-and-swap, then a full clone to "
+            "check the content"),
+}
+SCOPE = ("setup_s is creating the workspaces. tasks/s excludes it; tasks/s_with_setup includes "
+         "it. Verification is the runner's check of the checkout with the set delay. Repository "
+         "creation and the base commit are outside all three. Byte counts in the rows cover the "
+         "run's folder only: Oak's includes its server data and saved clones; whatever a tool "
+         "keeps elsewhere, such as Sapling's and Pijul's homes, is not counted. Memory is not "
+         "measured.")
 # What must be identical across one file for its rows to be comparable.
 ENVIRONMENT = ("source", "git_version", "jj_version", "python", "platform", "machine", "cpus")
 
@@ -112,7 +143,7 @@ def run(path, trials=None, against="jj"):
             start = datetime.now(timezone.utc).isoformat(timespec="seconds")
             load = os.getloadavg()
             record = trial(options)
-            record.update(run_index=index, **host, start_utc=start,
+            record.update(run_index=index, against=against, **host, start_utc=start,
                           load_before=load, load_after=os.getloadavg())
             out.write(json.dumps(record) + "\n")
             out.flush()
@@ -129,11 +160,18 @@ def summary(rows, expected=None):
     Refuses a row that is not in the plan, differs from its planned configuration, appears
     twice or was recorded elsewhere. Planned runs that are absent are listed.
     """
+    if not rows:
+        raise ValueError("no rows to summarise")
+    named = {r.get("against") for r in rows}
+    if len(named) > 1:
+        raise ValueError(f"one file compares Git with one backend, not {sorted(map(str, named))}")
+    # Rows name their comparison. Batches recorded before they did were all Git against jj,
+    # and the plan check below refuses any other engine in such a file.
+    against = named.pop() or "jj"
     if expected is None:
-        others = sorted({r["engine"] for r in rows} - {"git"})
-        if len(others) > 1:
-            raise ValueError(f"one file compares Git with one backend, not {others}")
-        expected = cells(*others)
+        if against == "git" or against not in MAPPING:
+            raise ValueError(f"unknown comparison: {against}")
+        expected = cells(against)
     expected = list(expected)
     engines = sorted({c["engine"] for c in expected}, key=lambda name: (name != "git", name))
     plan = {identity(c): c for c in expected}
@@ -179,6 +217,8 @@ def summary(rows, expected=None):
     if limits:
         lines += ["", "Weaker guarantees, so these results are not equivalent:",
                   *(f"{engine}: {limit}" for engine, limit in limits)]
+    lines += ["", "Adapter and workflow results, not the speed of the version-control systems.",
+              *(f"{engine} {line}" for engine in engines for line in MAPPING[engine]), SCOPE]
     return "\n".join(lines)
 
 

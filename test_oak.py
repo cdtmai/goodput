@@ -126,7 +126,7 @@ class Oak(unittest.TestCase):
         with self.assertRaises(NotImplementedError):
             self.v.assemble(self.base, [(left, a), (right, b)])
         with self.assertRaises(NotImplementedError):
-            replay("pooled", 4, 2, 0, engine="oak", policy="batched_queue")
+            replay("pooled", 1, 1, 0, engine="oak", policy="batched_queue")
 
 
 @unittest.skipUnless(oak.executable(), "the tested Oak release is not installed")

@@ -27,7 +27,7 @@ The server's push endpoint does check an expected branch head, but `main` is adv
 
 ## Other limits
 
-- One change per publication. Branches only parent onto `main`, so unmerged proposals cannot be combined. The `batched_queue` policy is reported as unsupported once a group has two changes.
+- One change per publication. Branches only parent onto `main`, so unmerged proposals cannot be combined. The `batched_queue` policy with a batch above one is reported as unsupported before any work.
 - A revision is the proposal's commit. The squash commit that lands has another hash, and the adapter keeps the mapping.
 - The parent check uses the adapter's own record of the `main` each proposal was based on, as for Pijul.
 - Content identity is a hash computed by the adapter over the files outside `.oak`: path, content, link or file, and the executable bit. Other permission bits do not count, because Oak leaves a newly committed file 0600 and writes it 0644 in a clone.
