@@ -21,7 +21,7 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project.
 
 ## Where we stand
 
-As of 28 December 2026. Everything measured so far uses **scripted edits in local repositories**, with Git or with a hybrid of jj workspaces and Git publication. No live agents have been run. One other system, Jujutsu through a hybrid adapter, has been timed against Git once, on a busy host.
+As of 29 December 2026. Five backends run: Git, plus adapters for Jujutsu, Pijul, Sapling and GitButler. Everything recorded so far uses **scripted edits in local repositories**, with Git or with a hybrid of jj workspaces and Git publication. No live agents have been run. Only Jujutsu has been timed against Git, once, on a busy host.
 
 | Question | Status | What we found | Still open | Evidence |
 | --- | --- | --- | --- | --- |
@@ -50,6 +50,24 @@ python3 goodput.py bench --engine git --agents 10 --overlap hot
 
 The demo makes two edits that each pass alone and fail together: one switches to milliseconds, the other expects seconds. Only one of the two lands. The benchmark runs ten scripted workers against the same few files and prints each dimension. `python3 goodput.py doctor` lists which other tools you have installed.
 
+### Run another backend
+
+`bench` takes `--engine`. Git is the default. Each of the others needs its own tool, found on `PATH` or through the variable below, and gets the same scripted workers and checks.
+
+| `--engine` | Needs | Point to it with | Version tested in CI | How it maps to the contract |
+| --- | --- | --- | --- | --- |
+| `git` | Git | `PATH` | The CI runner's Git | [Adapter contract](ADAPTER.md) |
+| `jj` | Jujutsu and Git | `JJ_BIN` | 0.48.0 | [Adapter](adapters/jj.py) |
+| `pijul` | Pijul | `PIJUL_BIN` | 1.0.0-beta.26 | [Mapping](docs/pijul/MAPPING.md) |
+| `sapling` | Sapling and Git | `SL_BIN` | 0.2.20261103-145137 | [Adapter](adapters/sapling.py) |
+| `gitbutler` | GitButler's `but` and Git | `BUT_BIN` | 0.23.7 | [Mapping](docs/gitbutler/MAPPING.md) |
+
+```sh
+python3 goodput.py bench --engine jj --agents 10 --overlap hot
+```
+
+`oak` is also accepted but stops with "adapter not implemented". Some adapters give a weaker publish guarantee than Git; their output says so in `WARNING` lines. A single `bench` run is a smoke test, not a comparison.
+
 ## The systems
 
 | System | Kind | Where it stands here |
@@ -59,7 +77,7 @@ The demo makes two edits that each pass alone and fail together: one switches to
 | Pijul | Open source | [Adapter](adapters/pijul.py) with a [weaker publish guarantee](docs/pijul/MAPPING.md); no matched comparison |
 | GitButler | Source-available | [Adapter](adapters/gitbutler.py), [publishes to a private ref](docs/gitbutler/MAPPING.md); no matched comparison |
 | Sapling | Open source | [Adapter](adapters/sapling.py), Git-compatible mode; no matched comparison |
-| Oak | Open source and hosted | Open task C5 |
+| Oak | Open source and hosted | No adapter yet (task C5) |
 | Anthropic Scion | Internal | Reference design, not runnable |
 | Cursor Origin | Hosted forge | Reference design, not in local runs |
 | Cursor agent-swarm VCS | Unreleased | Reference design, not runnable |
@@ -86,7 +104,7 @@ Links, trade-offs, coordination layers and existing benchmarks are in [LANDSCAPE
 
 RAM is not measured yet. Disk per agent is setup growth divided by the number of agents. Higher throughput can mean more rework, so read it beside goodput. Untested cells are unknown, not passed.
 
-**We intend to compare two things separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). The current runner does not isolate them yet: its policies are complete Git implementations, and no other backend is registered. Any comparison must use the same correctness rules and count the cost. A system that skips checks is not faster.
+**We intend to compare two things separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). The runner applies the same queue policies (`--policy`) to every registered backend, so either can be varied with the other held fixed. The adapters' publish guarantees still differ; each run records them under `limits`. Any comparison must use the same correctness rules and count the cost. A system that skips checks is not faster.
 
 ## Join a team
 

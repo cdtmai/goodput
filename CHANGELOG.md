@@ -22,6 +22,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Changed
 
+- The README lists the runnable backends and how to run each, and no longer says that only Git is registered.
 - The work board shows where B1 and B2 stand.
 
 ## 2026-12-28
