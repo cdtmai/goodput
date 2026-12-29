@@ -162,15 +162,19 @@ def summary(rows, expected=None):
     """
     if not rows:
         raise ValueError("no rows to summarise")
-    named = {r.get("against") for r in rows}
+    # Rows name their comparison. Only a file with no such field at all is a batch recorded
+    # before they did, which was Git against jj. An empty or null value is not an omission.
+    absent = object()
+    named = {r.get("against", absent) for r in rows}
     if len(named) > 1:
-        raise ValueError(f"one file compares Git with one backend, not {sorted(map(str, named))}")
-    # Rows name their comparison. Batches recorded before they did were all Git against jj,
-    # and the plan check below refuses any other engine in such a file.
-    against = named.pop() or "jj"
+        raise ValueError("one file compares Git with one backend; its rows name different ones "
+                         "or only some name it")
+    against = named.pop()
+    if against is absent:
+        against = "jj"
+    elif against == "git" or against not in MAPPING:
+        raise ValueError(f"unknown comparison: {against!r}")
     if expected is None:
-        if against == "git" or against not in MAPPING:
-            raise ValueError(f"unknown comparison: {against}")
         expected = cells(against)
     expected = list(expected)
     engines = sorted({c["engine"] for c in expected}, key=lambda name: (name != "git", name))
@@ -218,6 +222,7 @@ def summary(rows, expected=None):
         lines += ["", "Weaker guarantees, so these results are not equivalent:",
                   *(f"{engine}: {limit}" for engine, limit in limits)]
     lines += ["", "Adapter and workflow results, not the speed of the version-control systems.",
+              "The mapping below is that of the summarising code; run it at the recorded source.",
               *(f"{engine} {line}" for engine in engines for line in MAPPING[engine]), SCOPE]
     return "\n".join(lines)
 

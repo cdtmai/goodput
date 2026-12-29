@@ -79,6 +79,16 @@ class Matched(unittest.TestCase):
         with self.assertRaises(ValueError):
             matched.summary([])
 
+    def test_only_a_missing_field_means_the_old_jj_format(self):
+        old = self.rows(git1=2, jj1=1)
+        self.assertIn("jj publish", matched.summary(old, self.plan()))
+        self.assertIn("jj publish", matched.summary(old[:1]))
+        for value in ("", None, "git", "unknown"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "unknown comparison"):
+                matched.summary([dict(old[0], against=value)])
+        with self.assertRaisesRegex(ValueError, "only some name it"):
+            matched.summary([old[0], dict(old[1], against="jj")])
+
     def test_every_backend_has_a_stated_mapping(self):
         self.assertEqual(set(matched.MAPPING), set(matched.vcs.BACKENDS))
 
