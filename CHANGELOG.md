@@ -6,7 +6,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Results
 
-- macOS, 10 and 20 workers: the Git backend delivered verified tasks faster than the Sapling, GitButler, Pijul and Oak adapters in every complete pair; median ratios excluding setup were 13.1, 7.4, 3.2 and 3.3. Oak ran the serial queue only. This compares adapters, not tools ([note](results/MATCHED-f5e49df.md)).
+- macOS, 10 and 20 workers: the Git backend delivered verified tasks faster than the Sapling, GitButler, Pijul and Oak adapters in every complete pair; median ratios excluding setup were 13.0, 7.4, 3.2 and 3.3. Oak ran the serial queue only. This compares adapters, not tools ([note](results/MATCHED-f5e49df.md)).
 - macOS, busy host, 10 and 20 workers: the jj adapter delivered verified tasks more slowly than the Git backend in all 31 complete pairs (Git 1.7 to 7.6 times faster excluding setup, 1.8 to 7.0 including it). A 32nd pair is excluded because its Git run failed in `git worktree add`. This compares adapters, not tools ([note](results/MATCHED-b2d0995.md)).
 
 ### Added

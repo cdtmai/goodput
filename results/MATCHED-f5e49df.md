@@ -9,7 +9,7 @@ Verified tasks per second, Git ÷ adapter, over complete pairs:
 | [Pijul](../adapters/pijul.py) | 30 of 32 | 3.2 (2.5 to 4.3) | 2.9 (2.4 to 4.1) | Cooperative lock, **weaker** |
 | [Oak](../adapters/oak.py) | 15 of 32 (serial queue only) | 3.3 (3.0 to 3.5) | 3.2 (2.9 to 3.5) | Cooperative lock, **weaker** |
 | [GitButler](../adapters/gitbutler.py) | 32 of 32 | 7.4 (2.3 to 11.1) | 7.2 (2.3 to 11.0) | Git compare-and-swap on a private ref |
-| [Sapling](../adapters/sapling.py) | 31 of 32 | 13.1 (7.8 to 16.8) | 12.1 (7.2 to 16.2) | Git compare-and-swap |
+| [Sapling](../adapters/sapling.py) | 31 of 32 | 13.0 (7.8 to 16.8) | 12.1 (7.2 to 16.2) | Git compare-and-swap |
 
 Each adapter is compared only with the Git runs in its own batch. The batches ran one after another, so do not compare adapters with each other by these ratios. [The jj batch](MATCHED-b2d0995.md) ran earlier, on a busier host.
 
