@@ -26,4 +26,4 @@ On the Android Open Source Project the article reports 26 times faster checkout,
 
 ## What would unblock a test
 
-Access from the vendor, a Linux host with kernel 6.9 or newer, and terms that let us publish the results. The comparison should include Git's own partial clone and sparse checkout as a baseline, not only a full clone.
+Access from the vendor, a Linux host with kernel 6.9 or newer, and terms that let us publish the results. The [feasibility note](FEASIBILITY.md) sets out the checks and controls for a comparison. Its baseline should include Git's own partial clone and sparse checkout, not only a full clone.
