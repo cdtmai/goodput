@@ -226,7 +226,7 @@ class OakBackend:
         newly committed file 0600 and writes it 0644 in a clone.
         """
         digest = hashlib.sha256()
-        for path in sorted(p for p in ws.rglob("*") if ".oak" not in p.relative_to(ws).parts):
+        for path in sorted(p for p in ws.rglob("*") if p.relative_to(ws).parts[0] != ".oak"):
             if path.is_symlink():
                 kind, data = "link", os.readlink(path).encode()
             elif path.is_dir():

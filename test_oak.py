@@ -129,6 +129,22 @@ class Oak(unittest.TestCase):
             replay("pooled", 4, 2, 0, engine="oak", policy="batched_queue")
 
 
+class OakFingerprint(unittest.TestCase):
+    """Needs no Oak: the fingerprint only reads files."""
+
+    def test_only_the_root_metadata_folder_is_left_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            for folder in (ws / ".oak", ws / "project" / ".oak"):
+                folder.mkdir(parents=True)
+                (folder / "data").write_text("one\n")
+            before = oak.OakBackend._content(ws)
+            (ws / ".oak" / "data").write_text("two\n")
+            self.assertEqual(oak.OakBackend._content(ws), before)
+            (ws / "project" / ".oak" / "data").write_text("two\n")
+            self.assertNotEqual(oak.OakBackend._content(ws), before)
+
+
 @unittest.skipUnless(oak.executable(), "the tested Oak release is not installed")
 class OakServerLifetime(unittest.TestCase):
     """The server stops when a run ends, without waiting for garbage collection."""
