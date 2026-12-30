@@ -18,7 +18,7 @@ import report
 import setup_probe
 from adapters import CHALLENGERS, gitbutler, jj, oak, pijul, sapling
 from queue_run import replay, storage, POLICIES
-from vcs import BACKENDS, VENUE_CLASSES, backend, one_venue, opened
+from vcs import BACKENDS, VENUE_CLASSES, backend, git, one_venue, opened
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
@@ -190,6 +190,15 @@ class BackendContract(unittest.TestCase):
                         path = Path(tmp)/"rows.jsonl"
                         path.write_text("".join(json.dumps(r)+"\n" for r in rows*18))
                         self.assertRaisesRegex(ValueError,"venue class",compare.summary,path)
+
+    def test_loopback_forge_reports_transport_costs(self):
+        costs = replay("pooled",2,1,0,engine="git-http")["transport_s"]
+        self.assertEqual(sorted(costs),["push","ref_advance","rtt"])
+        self.assertTrue(all(seconds>0 for seconds in costs.values()))
+        with tempfile.TemporaryDirectory() as tmp, opened("git-http",Path(tmp),"pooled") as v:
+            v.init_repo()
+            stranger = v.url.rsplit("/",2)[0]+"/guess/repo.git"
+            self.assertTrue(git(v.main,"ls-remote",stranger,check=False).returncode)
 
     def test_every_record_carries_the_backend_limits(self):
         for engine in INSTALLED:

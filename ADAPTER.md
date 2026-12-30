@@ -20,12 +20,14 @@ Every backend class declares `venue_class`, where its work happens; there is no 
 | `venue_class` | Meaning | Members |
 | --- | --- | --- |
 | `local_vcs` | A version-control tool on local disk | `git`, `jj`, `pijul`, `sapling`, `gitbutler`, `oak` |
-| `local_forge` | A self-hosted server on the same host, over loopback | none yet |
+| `local_forge` | A self-hosted server on the same host, over loopback | [`git-http`](adapters/git_http.py) |
 | `remote_forge` | A hosted service across a network | none yet |
 
 Access is separate from venue. A closed system, or one whose server or credentials are missing, reports unsupported; it must not fall back to local Git.
 
-A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](vcs.py)), returning round-trip, push and ref-advance seconds separately.
+A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](vcs.py)), returning round-trip, push and ref-advance seconds separately; records carry them as `transport_s`, summed over concurrent workers.
+
+`git-http` is the control for `local_forge`: Git's workspaces, with `main` in a bare repository behind `git http-backend` on 127.0.0.1. It pushes the candidate, then advances `main` with `--force-with-lease`, so the server compares and swaps. It has no `clone` or `reflink` mode, and its server starts one `git http-backend` process per request.
 
 ### Generated data only, for remote adapters
 

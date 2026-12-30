@@ -157,7 +157,10 @@ class GitBackend:
             raise RuntimeError("unverified canonical main")
 
 
-BACKENDS = {"git": GitBackend, "jj": JujutsuBackend, "pijul": PijulBackend,
+# It extends GitBackend, so it can only be imported once that exists.
+from adapters.git_http import GitHttpBackend  # noqa: E402
+
+BACKENDS = {"git": GitBackend, "git-http": GitHttpBackend, "jj": JujutsuBackend, "pijul": PijulBackend,
             "sapling": SaplingBackend, "gitbutler": GitButlerBackend, "oak": OakBackend}
 
 

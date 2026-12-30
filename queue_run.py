@@ -297,7 +297,8 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
             peak = max(peak,outstanding)
         extra = {k:after[k]-before[k] for k in before}
         total = len(credited)
-        return dict(valid=True,limits=list(getattr(v,"limits",())),version=v.version,
+        transport = {"transport_s":v.transport_costs()} if hasattr(v,"transport_costs") else {}
+        return dict(**transport,valid=True,limits=list(getattr(v,"limits",())),version=v.version,
                     venue_class=venue_class(engine),host=platform.system(),setup_s=setup,
                     active_s=elapsed,verified=total,active_tasks_s=total/elapsed,
                     inclusive_tasks_s=total/(elapsed+setup),base_bytes=sum(before.values()),

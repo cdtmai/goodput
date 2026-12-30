@@ -31,7 +31,7 @@ Systems, coordination layers and benchmarks that bear on the Goodput question. T
 
 ## Forges and code storage
 
-Where changes are published and reviewed. None of these has a Goodput adapter yet, and nothing here has been measured. Capabilities and figures are the vendors' claims. `local_forge` can be tested on one machine; `remote_forge` includes a network and is [ranked separately](ADAPTER.md#venue-classes). Scion and Pando are [above](#reference-designs-we-cannot-run). Sources and the date each was read are in [SOURCES.md](SOURCES.md).
+Where changes are published and reviewed. None of the systems in these tables has a Goodput adapter yet, and nothing here has been measured. Capabilities and figures are the vendors' claims. `local_forge` can be tested on one machine; `remote_forge` includes a network and is [ranked separately](ADAPTER.md#venue-classes). Scion and Pando are [above](#reference-designs-we-cannot-run). Sources and the date each was read are in [SOURCES.md](SOURCES.md).
 
 ### Self-hostable (`local_forge`)
 
@@ -42,7 +42,7 @@ Where changes are published and reviewed. None of these has a Goodput adapter ye
 | [Enroute](https://github.com/enroute-sh/enroute) | Git over object storage (Apache-2.0, Rust). | One binary, `enroute dev`, on Linux or Apple silicon; a local directory can stand in for the object store. | Describes itself as early: any 0.x release may change its storage format or API. |
 | [Diffinery](https://github.com/codician-team/diffinery) | An agent-first forge and Actions alternative (Apache-2.0) on Cloudflare Workers, with an MCP server and rules that stop agents merging into protected branches without approval. | `pnpm dev` runs it locally under `wrangler`; a real deployment needs a paid Cloudflare plan. Git over HTTPS only. | Young project. The press article also spells it "Diffiniery". A local run does not reproduce Cloudflare's performance. |
 
-A plain `git http-backend` server over loopback is the planned control for this class: it has the transport cost without a forge's features.
+A plain `git http-backend` server over loopback (`--engine git-http`) is the control for this class: it has the transport cost without a forge's features. No comparison has been recorded.
 
 ### Hosted (`remote_forge`)
 

@@ -6,6 +6,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Added
 
+- A `git-http` backend (`--engine git-http`), the loopback control for self-hosted forges. No comparison has been recorded.
 - Forges and code storage in the [landscape](LANDSCAPE.md#forges-and-code-storage), with [sources](SOURCES.md). None has an adapter or a measurement.
 - A `venue_class` on every backend and result record, and a check that stops the summaries mixing classes ([contract](ADAPTER.md#venue-classes)).
 - An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)). No comparison has been recorded.

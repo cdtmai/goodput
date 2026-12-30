@@ -83,6 +83,7 @@ def run(mode,kind,n,seed=1,engine="git"):
                     valid=valid,p50_s=quantile(times,.5),p99_s=quantile(times,.99),
                     extra_bytes=allocated(root)-before,version=v.version,limits=list(getattr(v,"limits",())),
                     venue_class=venue_class(engine),
+                    **({"transport_s":v.transport_costs()} if hasattr(v,"transport_costs") else {}),
                     host=platform.system()+" "+platform.machine(),events=events)
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
