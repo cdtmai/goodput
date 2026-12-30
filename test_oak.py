@@ -141,6 +141,15 @@ class Oak(unittest.TestCase):
             replay("pooled", 4, 2, 0, engine="oak", policy="batched_queue")
 
 
+class OakExecutable(unittest.TestCase):
+    def test_a_relative_override_becomes_an_absolute_path(self):
+        said = subprocess.CompletedProcess([], 0, stdout=oak.VERSION + "\n")
+        with mock.patch.dict("os.environ", {"OAK_BIN": "tools/oak"}), \
+                mock.patch.object(oak.shutil, "which", return_value="tools/oak"), \
+                mock.patch.object(oak.subprocess, "run", return_value=said):
+            self.assertEqual(oak.executable(), str(Path.cwd() / "tools" / "oak"))
+
+
 class OakFingerprint(unittest.TestCase):
     """Needs no Oak: the fingerprint only reads files."""
 
