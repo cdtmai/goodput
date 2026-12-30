@@ -142,12 +142,20 @@ class Oak(unittest.TestCase):
 
 
 class OakExecutable(unittest.TestCase):
-    def test_a_relative_override_becomes_an_absolute_path(self):
+    def resolved(self, override):
         said = subprocess.CompletedProcess([], 0, stdout=oak.VERSION + "\n")
-        with mock.patch.dict("os.environ", {"OAK_BIN": "tools/oak"}), \
-                mock.patch.object(oak.shutil, "which", return_value="tools/oak"), \
+        with mock.patch.dict("os.environ", {"OAK_BIN": override}), \
+                mock.patch.object(oak.shutil, "which", return_value=override), \
                 mock.patch.object(oak.subprocess, "run", return_value=said):
-            self.assertEqual(oak.executable(), str(Path.cwd() / "tools" / "oak"))
+            return oak.executable()
+
+    def test_a_relative_override_becomes_an_absolute_path(self):
+        self.assertEqual(self.resolved("tools/oak"), str(Path.cwd() / "tools" / "oak"))
+
+    def test_dot_dot_is_left_for_the_system_to_resolve(self):
+        # After a symlink, `..` means the parent of its target, so it must not be collapsed.
+        self.assertEqual(self.resolved("/opt/link/../oak"), "/opt/link/../oak")
+        self.assertEqual(self.resolved("link/../oak"), f"{Path.cwd()}/link/../oak")
 
 
 class OakFingerprint(unittest.TestCase):

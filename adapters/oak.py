@@ -56,7 +56,9 @@ def executable():
     found = shutil.which(os.environ.get("OAK_BIN") or EXECUTABLE)
     if not found:
         return None
-    found = os.path.abspath(found)  # the client later runs from the temporary repository
+    # The client later runs from the temporary repository. Join without normalising: collapsing
+    # `..` as text would change where a path through a symlink leads.
+    found = os.path.join(os.getcwd(), found)
     said = subprocess.run([found, "--version"], env=environment(isolated_home()),
                           capture_output=True, text=True, timeout=90).stdout.strip()
     return found if said == VERSION else None
