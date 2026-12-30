@@ -41,7 +41,9 @@ _setup, _identity = threading.Lock(), {}
 
 
 def executable():
-    return shutil.which(os.environ.get("PIJUL_BIN") or EXECUTABLE)
+    found = shutil.which(os.environ.get("PIJUL_BIN") or EXECUTABLE)
+    # Absolute, because the client later runs from the temporary repository.
+    return os.path.abspath(found) if found else None
 
 
 def _call(args, cwd, env):

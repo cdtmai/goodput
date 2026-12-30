@@ -4,6 +4,10 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- A relative `JJ_BIN`, `PIJUL_BIN`, `SL_BIN` or `BUT_BIN` no longer crashes the benchmark: the path is made absolute before the client runs from the temporary repository.
+
 ## [0.1.0] - 2026-12-29
 
 First release: the runner, five backends (Git, Jujutsu, Pijul, Sapling, GitButler) and the recorded results. Only Jujutsu has been compared with Git. It includes the dated entries below.

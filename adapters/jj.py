@@ -19,7 +19,9 @@ CAPABILITIES = {"implemented": True, "task": "C1"}
 
 
 def executable():
-    return shutil.which(os.environ.get("JJ_BIN") or EXECUTABLE)
+    found = shutil.which(os.environ.get("JJ_BIN") or EXECUTABLE)
+    # Absolute, because the client later runs from the temporary repository.
+    return os.path.abspath(found) if found else None
 
 
 def environment():
