@@ -4,6 +4,10 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ## [Unreleased]
 
+### Results
+
+- Recorded GitButler benchmark timeouts and a sampled checkout stall on a busy macOS host; the cause remains unconfirmed ([evidence](docs/gitbutler/MAPPING.md#benchmark-timeout-observation)).
+
 ### Added
 
 - An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)). No comparison has been recorded.
