@@ -21,14 +21,14 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project.
 
 ## Where we stand
 
-As of 28 December 2026. Everything measured so far uses **scripted edits on local Git**. No live agents have been run and no other system has been benchmarked.
+As of 29 December 2026. Six backends run: Git, plus adapters for Jujutsu, Pijul, Sapling, GitButler and Oak. Everything recorded so far uses **scripted edits in local repositories**, with Git or with a hybrid of jj workspaces and Git publication. No live agents have been run. Only Jujutsu has been timed against Git, once, on a busy host.
 
 | Question | Status | What we found | Still open | Evidence |
 | --- | --- | --- | --- | --- |
 | Where does workspace setup break? | **Observed** on one macOS host | Adding worktrees one at a time: 0 of 300 trials failed. Concurrently: failures at every tested level from 5 to 50 workers, reaching 15 and 17 of 30 trials at 50. | Cause; a Linux control; other hosts | [Note](results/SETUP-dcfd.md) |
 | Do more verifier slots land more work? | **Inconclusive** | No answer from 62 valid runs with 1 to 20 slots on a busy host, with checks that add no delay. | A repeat with slower checks on a quiet host | [Note](results/CAPACITY-dcfd.md) |
 | Which failures matter in real work? | **Open** | One synthetic example, no real incident yet. | [Share one](INCIDENT.md) | [Case 001](cases/001-timeout-unit-mismatch/README.md) |
-| Can another system do better than Git? | **Open** | No matched runs yet. A Jujutsu adapter passes the contract, publishing through a Git ref; Pijul (weaker, lock-based publish), Sapling (Git-compatible mode) and GitButler (publishing to a private Git ref) adapters pass the same tests with no matched runs, as does Oak (lock-based publish, one change at a time). | [Team C](teams/C.md) | [Landscape](LANDSCAPE.md) |
+| Can another system do better than Git? | **Open**; first matched run | The jj adapter was slower than Git in all 31 complete pairs on a busy host (Git 1.7 to 7.6 times the rate without setup; one more pair excluded after a Git setup failure). That compares these adapters, not the tools. Pijul (weaker, lock-based publish), Sapling (Git-compatible mode), GitButler (publishing to a private Git ref) and Oak (lock-based publish, one change at a time) adapters pass the same tests with no matched runs. | A quiet host; conflicting edits; other systems | [Note](results/MATCHED-b2d0995.md) |
 
 ![Share of trials in which concurrent git worktree add failed, by worker count](results/charts/b2-worktree-setup-failures.png)
 
@@ -50,12 +50,31 @@ python3 goodput.py bench --engine git --agents 10 --overlap hot
 
 The demo makes two edits that each pass alone and fail together: one switches to milliseconds, the other expects seconds. Only one of the two lands. The benchmark runs ten scripted workers against the same few files and prints each dimension. `python3 goodput.py doctor` lists which other tools you have installed.
 
+### Run another backend
+
+`bench` takes `--engine`. Git is the default. Each of the others needs its own tool, found on `PATH` or through the variable below, and gets the same scripted workers and checks.
+
+| `--engine` | Needs | Point to it with | Version tested in CI | How it maps to the contract |
+| --- | --- | --- | --- | --- |
+| `git` | Git | `PATH` | The CI runner's Git | [Adapter contract](ADAPTER.md) |
+| `jj` | Jujutsu and Git | `JJ_BIN` | 0.48.0 | [Adapter](adapters/jj.py) |
+| `pijul` | Pijul | `PIJUL_BIN` | 1.0.0-beta.26 | [Mapping](docs/pijul/MAPPING.md) |
+| `sapling` | Sapling and Git | `SL_BIN` | 0.2.20261103-145137 | [Adapter](adapters/sapling.py) |
+| `gitbutler` | GitButler's `but` and Git | `BUT_BIN` (the file must be named `but`) | 0.23.7 | [Mapping](docs/gitbutler/MAPPING.md) |
+| `oak` | Oak and Git | `OAK_BIN` | 0.109.1 | [Mapping](docs/oak/MAPPING.md) |
+
+```sh
+python3 goodput.py bench --engine jj --agents 10 --overlap hot
+```
+
+Some adapters give a weaker publish guarantee than Git; their output says so in `WARNING` lines. A single `bench` run is a smoke test, not a comparison.
+
 ## The systems
 
 | System | Kind | Where it stands here |
 | --- | --- | --- |
 | Git worktrees and merge queues | Open source; hosted queues | Runnable baseline (the queue is our own local replay) |
-| Jujutsu | Open source | [Adapter](adapters/jj.py); no matched comparison |
+| Jujutsu | Open source | [Adapter](adapters/jj.py); [first matched run](results/MATCHED-b2d0995.md) |
 | Pijul | Open source | [Adapter](adapters/pijul.py) with a [weaker publish guarantee](docs/pijul/MAPPING.md); no matched comparison |
 | GitButler | Source-available | [Adapter](adapters/gitbutler.py), [publishes to a private ref](docs/gitbutler/MAPPING.md); no matched comparison |
 | Sapling | Open source | [Adapter](adapters/sapling.py), Git-compatible mode; no matched comparison |
@@ -86,7 +105,7 @@ Links, trade-offs, coordination layers and existing benchmarks are in [LANDSCAPE
 
 RAM is not measured yet. Disk per agent is setup growth divided by the number of agents. Higher throughput can mean more rework, so read it beside goodput. Untested cells are unknown, not passed.
 
-**We intend to compare two things separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). The current runner does not isolate them yet: its policies are complete Git implementations, and no other backend is registered. Any comparison must use the same correctness rules and count the cost. A system that skips checks is not faster.
+**We intend to compare two things separately:** version-control mechanics (workspaces, combining changes, advancing `main`) and verification or review policy (what is checked, when, by whom). The runner applies the same queue policies (`--policy`) to every registered backend, so either can be varied with the other held fixed. The adapters' publish guarantees still differ; each run records them under `limits`. Any comparison must use the same correctness rules and count the cost. A system that skips checks is not faster.
 
 ## Join a team
 
