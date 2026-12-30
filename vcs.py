@@ -31,6 +31,22 @@ class VCSBackend(Protocol):
     def audit(self, head: str, tree: str) -> None: ...
 
 
+# Where a backend's work happens. Results from different classes are never ranked together.
+VENUE_CLASSES = ("local_vcs",     # a version-control tool on local disk
+                 "local_forge",   # a self-hosted server on the same host, over loopback
+                 "remote_forge",  # a hosted service across a network
+                 "unavailable")   # closed or unreachable; nothing is measured
+
+
+class ForgeBackend(VCSBackend, Protocol):
+    """A backend that publishes through a server, so transport is part of the cost."""
+    venue_class: str
+
+    def transport_costs(self) -> dict:
+        """Seconds spent so far, keyed rtt, push and ref_advance."""
+        ...
+
+
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
            GIT_AUTHOR_NAME="Replay", GIT_COMMITTER_NAME="Replay",
@@ -65,6 +81,7 @@ def provision(root, main, ws, mode, base):
 
 class GitBackend:
     name = "git"
+    venue_class = "local_vcs"
 
     def __init__(self, root, mode):
         self.root, self.mode = root, mode
@@ -160,6 +177,11 @@ def opened(name, root, mode, make=None):
         yield v
     finally:
         getattr(v, "close", lambda: None)()
+
+
+def venue_class(name):
+    """None for a name that is not registered. Backends declare it; there is no default."""
+    return BACKENDS[name].venue_class if name in BACKENDS else None
 
 
 def backend(name, root, mode) -> VCSBackend:

@@ -70,6 +70,7 @@ def _stop(process):
 
 
 class OakBackend:
+    venue_class = "local_vcs"
     name = NAME
     max_group = 1
     limits = ("publish is a cooperative lock, not a compare-and-swap: `oak merge` takes no expected "

@@ -15,7 +15,7 @@ import matched
 import setup_probe
 from adapters import CHALLENGERS, gitbutler, jj, oak, pijul, sapling
 from queue_run import replay, storage, POLICIES
-from vcs import BACKENDS, backend, opened
+from vcs import BACKENDS, VENUE_CLASSES, backend, opened
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
@@ -163,12 +163,19 @@ class BackendContract(unittest.TestCase):
                 metadata=blocks("store","store/data"), caches=0,
                 files=blocks("main","main/store","main/store/data","main/parents","main/parents/data")))
 
+    def test_every_backend_declares_a_venue_class(self):
+        for engine, cls in BACKENDS.items():
+            with self.subTest(engine=engine):
+                self.assertIn(cls.__dict__.get("venue_class"), VENUE_CLASSES)
+
     def test_every_record_carries_the_backend_limits(self):
         for engine in INSTALLED:
             with self.subTest(engine=engine):
                 expected = list(getattr(BACKENDS[engine],"limits",()))
                 self.assertEqual(bool(expected),engine in ("gitbutler","oak","pijul"))
-                self.assertEqual(replay("pooled",1,1,0,engine=engine)["limits"],expected)
+                record = replay("pooled",1,1,0,engine=engine)
+                self.assertEqual(record["limits"],expected)
+                self.assertEqual(record["venue_class"],"local_vcs")
                 self.assertEqual(bench.run("worktree","independent",1,engine=engine)["limits"],expected)
                 self.assertEqual(setup_probe.probe(1,True,0,engine=engine)["limits"],expected)
                 out = io.StringIO()

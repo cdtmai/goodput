@@ -13,6 +13,19 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 - publish(ws, revision, expected, tree) checks the tested tree and parent. Atomically advance canonical main only if its current value equals expected. Return false for a stale parent and raise on other failures. Never credit a private head or a deferred conflict. Include required export work in the publication cost.
 - audit(head, tree) checks the canonical target and makes its exact contents available at main for final verification. The shared runner owns task truth, retry limits and timing.
 
+## Venue classes
+
+Every backend class declares `venue_class`; there is no default. Rankings compare backends within one class only, so network latency never enters a comparison of local tools.
+
+| `venue_class` | Meaning | Members |
+| --- | --- | --- |
+| `local_vcs` | A version-control tool on local disk | `git`, `jj`, `pijul`, `sapling`, `gitbutler`, `oak` |
+| `local_forge` | A self-hosted server on the same host, over loopback | none yet |
+| `remote_forge` | A hosted service across a network | none yet |
+| `unavailable` | Closed, or no access or credentials; report unsupported | none registered |
+
+A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](vcs.py)), returning round-trip, push and ref-advance seconds separately. It must not fall back to local Git when its server or credentials are missing. A remote adapter may send only generated fixtures, never private code or credentials beyond the throwaway account it needs.
+
 A backend with a weaker guarantee lists it in `limits`. Every result record carries that list and `goodput.py bench` prints it as a warning.
 
 **Ignored files are not covered equally.** The Git backend's `refresh` is `git reset --hard`, which leaves untracked and ignored files, and the jj backend leaves ignored files. Their `tree` checks do not see ignored files either. Pijul (a new clone), Sapling (a purge) and GitButler (a new worktree) remove them. The scripted workloads create no such files, so recorded runs are unaffected; a workload that writes caches or build output needs this fixed first, and until then Git and jj must not be said to discard all scratch state.

@@ -1,6 +1,6 @@
 # Landscape
 
-Systems, coordination layers and benchmarks that bear on the Goodput question. The original survey was checked on 27 December 2026; SourceFS was added on 29 December. Goodput has recorded a first [Git and Jujutsu adapter comparison](results/MATCHED-b2d0995.md), not a ranking of the systems. Performance figures from vendors are their claims.
+Systems, coordination layers and benchmarks that bear on the Goodput question. The original survey was checked on 27 December 2026; SourceFS was added on 29 December, and the forges and code storage on 30 December. Goodput has recorded a first [Git and Jujutsu adapter comparison](results/MATCHED-b2d0995.md), not a ranking of the systems. Performance figures from vendors are their claims.
 
 ## Version control and workspaces
 
@@ -13,13 +13,13 @@ Systems, coordination layers and benchmarks that bear on the Goodput question. T
 | Sapling | Git-compatible, built around rebasing onto one main branch. Its Mononoke server and EdenFS filesystem are not publicly supported yet. | Open source (mainly GPL-2.0) | `sl` | [repo](https://github.com/facebook/sapling) · [install](https://sapling-scm.com/docs/introduction/installation) |
 | Oak | A branch and worktree per task, squashed onto `main`. The server rejects a conflicting or raced merge. | Open source (CLI Apache-2.0, server AGPL-3.0); hosted service | `oak` | [site](https://oak.space/) · [repo](https://github.com/oakdotspace/oak) · [merging](https://oak.space/docs/merging) |
 
-### Reference designs we cannot run locally
+### Reference designs we cannot run
 
 | System | What is public | Availability |
 | --- | --- | --- |
-| Anthropic Scion | A server-centric system with lock-free commits and server-side merges, without a global merge-queue lock. Conflicting changes are caught by later testing. [Article](https://www.anthropic.com/research/redesigning-source-control) | Internal, not released |
-| Cursor Origin | A hosted Git forge for agents with pull requests and CI. We found no documented concurrency model of its own. [Product page](https://cursor.com/origin) | Hosted, early beta |
-| Cursor agent-swarm VCS | An unnamed system built for agent swarms, where a separate agent resolves conflicts. Cursor reports peaks near 1,000 commits per second. [Article](https://cursor.com/blog/agent-swarm-model-economics) | Unreleased |
+| Anthropic Scion | An in-house, server-centric system with lock-free commits and server-side merges, without a global merge-queue lock. Conflicting changes are caught by later testing. Anthropic credits Sapling and Mononoke as prior work; [a press article](https://blog.pragmaticengineer.com/github-alternatives-for-the-ai-era/) says Scion is built on them, which Anthropic's [article](https://www.anthropic.com/research/redesigning-source-control) does not say. The `sapling` backend is therefore not a stand-in for Scion. | Internal, not released (`unavailable`) |
+| OpenAI Pando | An in-house Git storage backend. OpenAI reports median push latency down nearly 80%. [Article](https://openai.com/index/scaling-git-at-openai/) | Internal; we found no release (`unavailable`) |
+| Cursor agent-swarm VCS | An unnamed system built for agent swarms, where a separate agent resolves conflicts. Cursor reports peaks near 1,000 commits per second. [Article](https://cursor.com/blog/agent-swarm-model-economics) | Unreleased (`unavailable`) |
 
 [Google's Scion](https://github.com/GoogleCloudPlatform/scion) shares the name but is an open-source agent orchestrator, not a version-control system.
 
@@ -28,6 +28,36 @@ Systems, coordination layers and benchmarks that bear on the Goodput question. T
 | Layer | What is public | Feasibility here |
 | --- | --- | --- |
 | [SourceFS](https://www.source.dev/journal/beyond-the-git-bottleneck) | Source.dev describes a virtual filesystem and cache for Git checkouts, materializing content on demand; its other [technical overview](https://www.source.dev/journal/sourcefs-virtual-filesystem) also describes build replay. The vendor reports faster checkout and lower network and disk use; these are not Goodput measurements. | Vendor access and an independently runnable setup have not been established. It is a workspace layer over Git, not a new merge or publication protocol. See [availability and protocol](docs/sourcefs/AVAILABILITY.md) and a [conditional experiment](docs/sourcefs/FEASIBILITY.md). |
+
+## Forges and code storage
+
+Where changes are published and reviewed. None of these has a Goodput adapter yet, and nothing here has been measured. Capabilities and figures are the vendors' claims. `local_forge` can be tested on one machine; `remote_forge` includes a network and is [ranked separately](ADAPTER.md#venue-classes). Scion and Pando are [above](#reference-designs-we-cannot-run). Sources and the date each was read are in [SOURCES.md](SOURCES.md).
+
+### Self-hostable (`local_forge`)
+
+| System | What it is | Running it | Caveats |
+| --- | --- | --- | --- |
+| [Forgejo](https://forgejo.org/) | A self-hosted forge; Codeberg runs it. | Linux binaries and containers. The 17.0.5 release has no macOS binary. | Codeberg.org's terms forbid projects that mostly consist of generative-AI code. That is a rule of that hosted service; we found no such restriction on self-hosted Forgejo. Do not run Goodput workloads on Codeberg.org. |
+| [GitLab](https://docs.gitlab.com/install/) | A forge with merge requests; the Duo Agent Platform is a paid tier. | Linux packages and containers; macOS is not a supported host. The documented single-node baseline is 8 vCPU and 16 GB. | The full service is much heavier than the others, so host load would affect results. |
+| [Enroute](https://github.com/enroute-sh/enroute) | Git over object storage (Apache-2.0, Rust). | One binary, `enroute dev`, on Linux or Apple silicon; a local directory can stand in for the object store. | Describes itself as early: any 0.x release may change its storage format or API. |
+| [Diffinery](https://github.com/codician-team/diffinery) | An agent-first forge and Actions alternative (Apache-2.0) on Cloudflare Workers, with an MCP server and rules that stop agents merging into protected branches without approval. | `pnpm dev` runs it locally under `wrangler`; a real deployment needs a paid Cloudflare plan. Git over HTTPS only. | Young project. The press article also spells it "Diffiniery". A local run does not reproduce Cloudflare's performance. |
+
+A plain `git http-backend` server over loopback is the planned control for this class: it has the transport cost without a forge's features.
+
+### Hosted (`remote_forge`)
+
+| System | What it is | Access | Reliability, privacy and terms |
+| --- | --- | --- | --- |
+| [GitHub](https://github.com/) | The incumbent baseline: pull requests, Actions, merge queue. | Account | The press article says availability has been below 95%, citing a [third-party status page](https://mrshu.github.io/github-statuses/). We have not measured it. Automated load is subject to GitHub's acceptable-use terms, to be checked before any run. |
+| [Entire](https://entire.com/) | A Git forge for agents. "Trails" replace pull requests. Claims up to 418 pushes per second to one repository. | Free plan and CLI | Terms not yet reviewed. Its benchmark tool, ForgeMark, is listed below; the vendor's figures are not ours. |
+| [Code Storage](https://code.storage/) (Pierre) | Git storage as an API, with SDKs and ordinary Git push and fetch. Priced by storage and bandwidth. | Sign-up; we have no account | OpenAI [announced](https://openai.com/index/openai-to-acquire-pierre/) on 4 November 2026 that it will acquire Pierre, subject to closing conditions. The product's future is uncertain. |
+| [Cursor Origin](https://cursor.com/origin) | A Git forge for agents. We found no documented concurrency model of its own. | Early beta on paid plans | Synthetic data only, see below. The press article reports no audit logs or SSO. |
+| [Cloudflare Artifacts](https://developers.cloudflare.com/artifacts/) | Versioned storage that speaks Git, driven from Workers, a REST API or Git. | Cloudflare account | The press article calls it a beta with no clear pricing or limits published. |
+| [Sailfork](https://sailfork.com/) | A Git host for agent swarms, with a CLI, REST API and MCP server. | Free during early access; hosted compute needs approval | No self-serve self-hosting. Terms not yet reviewed. |
+
+**Cursor and Grok Build: generated data only.** In August 2026 the same author [reported](https://blog.pragmaticengineer.com/grolk-cli-uploaded-all-your-files-to-the-cloud/) that the Grok Build command-line tool had uploaded files, including secrets and Git history, to xAI's storage. SpaceX is quoted there saying it disabled default retention on 12 July and is deleting what it kept. The report concerns that command-line tool, not Origin's hosting. Cursor's site now says "Cursor is now Grok Build", and the press article calls this a rename of Origin; we could not confirm that. Any adapter for either must be opt-in, run only on generated throwaway repositories on an isolated account, and never see private code or credentials.
+
+Before any hosted run: read the service's terms on automated load and publishing results, and record what was unavailable rather than substituting another backend.
 
 ## Coordination and integration layers
 

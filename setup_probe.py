@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier, Semaphore
 from time import perf_counter
-from vcs import opened, BACKENDS
+from vcs import venue_class, opened, BACKENDS
 
 
 def probe(n, serial, repeat, edits=False, matched=False, engine="git"):
@@ -36,7 +36,8 @@ def probe(n, serial, repeat, edits=False, matched=False, engine="git"):
             errors = list(filter(None, pool.map(create, range(n))))
         return dict(repeat=repeat, edits=edits, files=n if edits or matched else 1, workers=n, mode="serial" if serial else "burst",
                     errors=errors, elapsed_s=perf_counter()-start,
-                    backend=engine,version=v.version,limits=list(getattr(v,"limits",())))
+                    backend=engine,version=v.version,limits=list(getattr(v,"limits",())),
+                    venue_class=venue_class(engine))
 
 
 if __name__ == "__main__":

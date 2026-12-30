@@ -74,6 +74,7 @@ def identity(exe):
 
 
 class PijulBackend:
+    venue_class = "local_vcs"
     name, limits = NAME, LIMITS
 
     def __init__(self, root, mode):
