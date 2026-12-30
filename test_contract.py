@@ -4,10 +4,12 @@ import json
 import subprocess
 import sys
 import os
+import http.client
 import tempfile
 import threading
 import unittest
 from unittest import mock
+from urllib.parse import urlsplit
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -205,6 +207,21 @@ class BackendContract(unittest.TestCase):
             self.assertFalse(git_http.executable())
             with self.assertRaisesRegex(NotImplementedError,"GIT_ALLOW_PROTOCOL"):
                 backend("git-http",Path(tmp),"pooled")
+
+    @unittest.skipUnless(HTTP,"http transport not allowed here")
+    def test_loopback_forge_refuses_oversized_requests(self):
+        with tempfile.TemporaryDirectory() as tmp, opened("git-http",Path(tmp),"pooled") as v:
+            v.init_repo()
+            url = urlsplit(v.url)
+            self.assertEqual(url.hostname,"127.0.0.1")
+            path = url.path+"/git-receive-pack"
+            with mock.patch("adapters.git_http.MAX_BODY",8):
+                for body in (b"x"*9, iter([b"x"*5,b"x"*5])):  # declared length, then chunked
+                    with self.subTest(chunked=not isinstance(body,bytes)):
+                        link = http.client.HTTPConnection(url.hostname,url.port,timeout=30)
+                        self.addCleanup(link.close)
+                        link.request("POST",path,body=body)
+                        self.assertEqual(link.getresponse().status,413)
 
     def test_git_subprocesses_keep_a_transport_restriction(self):
         code = ("import sys; from adapters import gitbase,gitbutler,jj,sapling\n"
