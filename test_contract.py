@@ -6,16 +6,19 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import bench
 import goodput
+import compare
 import matched
+import report
 import setup_probe
 from adapters import CHALLENGERS, gitbutler, jj, oak, pijul, sapling
 from queue_run import replay, storage, POLICIES
-from vcs import BACKENDS, VENUE_CLASSES, backend, opened
+from vcs import BACKENDS, VENUE_CLASSES, backend, one_venue, opened
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
@@ -168,6 +171,26 @@ class BackendContract(unittest.TestCase):
             with self.subTest(engine=engine):
                 self.assertIn(cls.__dict__.get("venue_class"), VENUE_CLASSES)
 
+    def test_aggregation_refuses_unknown_and_mixed_venue_classes(self):
+        class Forge:
+            venue_class = "local_forge"
+        git = dict(engine="git",venue_class="local_vcs")
+        forge = dict(engine="forge",venue_class="local_forge")
+        with mock.patch.dict(BACKENDS,{"forge":Forge}):
+            one_venue([git,dict(engine="git"),dict(backend="git"),{}])  # legacy rows
+            one_venue([forge,dict(engine="forge")])
+            for rows in ([git,forge], [git,dict(engine="forge")], [{},forge],
+                         [dict(git,venue_class="remote_forge")], [dict(engine="nope")],
+                         [dict(venue_class="local_vcs")]):
+                with self.subTest(rows=rows):
+                    for check in (one_venue, matched.summary,
+                                  lambda r: list(report.flatten(r))):
+                        self.assertRaisesRegex(ValueError,"venue class",check,rows)
+                    with tempfile.TemporaryDirectory() as tmp:
+                        path = Path(tmp)/"rows.jsonl"
+                        path.write_text("".join(json.dumps(r)+"\n" for r in rows*18))
+                        self.assertRaisesRegex(ValueError,"venue class",compare.summary,path)
+
     def test_every_record_carries_the_backend_limits(self):
         for engine in INSTALLED:
             with self.subTest(engine=engine):
@@ -175,7 +198,7 @@ class BackendContract(unittest.TestCase):
                 self.assertEqual(bool(expected),engine in ("gitbutler","oak","pijul"))
                 record = replay("pooled",1,1,0,engine=engine)
                 self.assertEqual(record["limits"],expected)
-                self.assertEqual(record["venue_class"],"local_vcs")
+                self.assertEqual(record["venue_class"],BACKENDS[engine].venue_class)
                 self.assertEqual(bench.run("worktree","independent",1,engine=engine)["limits"],expected)
                 self.assertEqual(setup_probe.probe(1,True,0,engine=engine)["limits"],expected)
                 out = io.StringIO()

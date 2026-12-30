@@ -4,6 +4,8 @@ import json
 from collections import defaultdict
 from statistics import median
 
+from vcs import one_venue
+
 
 def frontier(points):
     # Each tuple is (verified tasks/s, p99 decision seconds, extra bytes).
@@ -13,6 +15,8 @@ def frontier(points):
 
 
 def flatten(rows):
+    rows = list(rows)
+    one_venue(rows)
     groups = defaultdict(list)
     for r in rows:
         groups[r["workload"],r["workers"]].append(r)

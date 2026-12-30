@@ -3,6 +3,7 @@ import json
 import argparse
 from statistics import median
 from queue_run import replay, POLICIES
+from vcs import one_venue
 
 
 def run(delay=.05):
@@ -19,6 +20,7 @@ def run(delay=.05):
 def summary(path):
     with open(path) as f:
         raw = list(map(json.loads,f))
+    one_venue(raw)
     if len(raw)!=18:
         raise ValueError("Expected 18 matched trials")
     for kind in ("independent","hot"):

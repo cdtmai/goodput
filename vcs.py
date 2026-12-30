@@ -34,8 +34,8 @@ class VCSBackend(Protocol):
 # Where a backend's work happens. Results from different classes are never ranked together.
 VENUE_CLASSES = ("local_vcs",     # a version-control tool on local disk
                  "local_forge",   # a self-hosted server on the same host, over loopback
-                 "remote_forge",  # a hosted service across a network
-                 "unavailable")   # closed or unreachable; nothing is measured
+                 "remote_forge")  # a hosted service across a network
+# Missing access or credentials is not a venue: such a backend reports unsupported.
 
 
 class ForgeBackend(VCSBackend, Protocol):
@@ -182,6 +182,24 @@ def opened(name, root, mode, make=None):
 def venue_class(name):
     """None for a name that is not registered. Backends declare it; there is no default."""
     return BACKENDS[name].venue_class if name in BACKENDS else None
+
+
+def one_venue(rows):
+    """Call before comparing or aggregating records. Refuse unknown or mixed venue classes.
+
+    A row without venue_class was recorded before the field existed and takes its backend's
+    class. A row naming neither was recorded when Git was the only backend.
+    """
+    found = set()
+    for r in rows:
+        stated = r.get("venue_class")
+        name = r.get("engine") or r.get("backend") or ("git" if stated is None else None)
+        registered = venue_class(name)
+        if registered not in VENUE_CLASSES or stated not in (None, registered):
+            raise ValueError(f"unknown venue class for backend {name!r}: {stated!r}")
+        found.add(registered)
+    if len(found) > 1:
+        raise ValueError(f"rows from different venue classes: {sorted(found)}")
 
 
 def backend(name, root, mode) -> VCSBackend:

@@ -125,6 +125,7 @@ def summary(rows, expected=None):
     Refuses a row that is not in the plan, differs from its planned configuration, appears
     twice or was recorded elsewhere. Planned runs that are absent are listed.
     """
+    vcs.one_venue(rows)
     plan = {identity(c): c for c in (expected or cells())}
     found = {}
     for r in rows:
