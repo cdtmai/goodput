@@ -1,10 +1,11 @@
 # Implementing a challenger
 
-One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py), [Pijul](adapters/pijul.py), [Sapling](adapters/sapling.py) and [GitButler](adapters/gitbutler.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)), and GitButler publishes to a ref that is not one of its branches ([mapping](docs/gitbutler/MAPPING.md)). The starter file for the remaining one is in [adapters/](adapters/). Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
+One registration in vcs.py selects a backend for bench.py, setup_probe.py and queue_run.py. Git, [Jujutsu](adapters/jj.py), [Pijul](adapters/pijul.py), [Sapling](adapters/sapling.py), [GitButler](adapters/gitbutler.py) and [Oak](adapters/oak.py) are registered. Pijul's publication guarantee is weaker than the contract asks ([mapping](#pijul-mapping)), and GitButler publishes to a ref that is not one of its branches ([mapping](docs/gitbutler/MAPPING.md)). Oak's publication is also lock-based and takes one change at a time ([mapping](docs/oak/MAPPING.md)). A backend that cannot combine proposals sets `max_group` and raises NotImplementedError for a larger group. Task C adds a class implementing VCSBackend, registers it in BACKENDS and selects it with --engine. No separate queue or scoring implementation.
 
 ## Contract
 
 - The factory receives an empty disposable root and a mode. Return an explicit unsupported outcome for capabilities the backend cannot model. Never silently substitute a different backend.
+- A backend that starts a process defines close(). The runners call it through `vcs.opened`, before the root is removed.
 - init_repo creates the canonical checkout at main. The fixture writes ordinary files there. snapshot commits them and returns an immutable revision. Expose the backend version, workspace mode, storage implementation and export boundary.
 - create_workspace(wid) returns an isolated slot starting at base. refresh(ws, rev) discards prior scratch state and resets that slot to the exact revision. Concurrent slots must not mutate one another.
 - commit(ws, message) records the candidate and returns its immutable revision. tree(ws) returns its immutable content identity or raises on a dirty or unresolved state. Verification reads that exact checkout.
@@ -48,6 +49,10 @@ The adapter needs Sapling's `sl` on PATH, or SL_BIN set to it; CI uses 0.2.20261
 ## GitButler mapping
 
 See [docs/gitbutler/MAPPING.md](docs/gitbutler/MAPPING.md). Publication is Git's compare-and-swap on `refs/goodput/main`, not on a branch: a running `but` command can move `refs/heads/main` backwards. Do not present GitButler results as publication to a GitButler branch.
+
+## Oak mapping
+
+See [docs/oak/MAPPING.md](docs/oak/MAPPING.md). Publication is a cooperative lock around `oak merge`, which takes no expected parent, and only one change can be assembled at a time.
 
 ## Before comparing numbers
 

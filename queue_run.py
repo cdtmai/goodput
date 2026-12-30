@@ -11,7 +11,7 @@ from pathlib import Path
 from time import perf_counter as clock, sleep
 
 from packing import domain, incompatible, extend
-from vcs import backend, limits, BACKENDS
+from vcs import backend, opened, limits, BACKENDS
 from workload import fixture, verify, quantile
 
 POLICIES = ("serial_queue","optimistic_rebase","batched_queue")
@@ -29,7 +29,7 @@ def storage(root):
         seen.add(key)
         parts = path.relative_to(root).parts
         # The Pijul adapter keeps its store and parent records at the top of the root.
-        bucket = ("metadata" if {".git",".jj",".pijul"} & set(parts) or parts[0] in ("store","parents") else
+        bucket = ("metadata" if {".git",".jj",".pijul",".oak"} & set(parts) or parts[0] in ("store","parents") else
                   "caches" if set(parts) & {"node_modules","target",".venv","__pycache__"}
                   else "files")
         counts[bucket] += st.st_blocks * 512
@@ -52,9 +52,8 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
             or not 0<=retries<=100 or not 1<=batch<=100 or not 1<=verify_slots<=100
             or not (rate==0 or .1<=rate<=10000)):
         raise ValueError("invalid workload or option outside local limits")
-    with tempfile.TemporaryDirectory(prefix="goodput-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="goodput-") as tmp, opened(engine,Path(tmp),mode,backend) as v:  # matched.py replaces backend
         root = Path(tmp)
-        v = backend(engine,root,mode)
         v.init_repo()
         tasks = fixture(v.main,kind,n*rounds,seed,conflict_mode,conflict_rate)
         rev = v.snapshot()
