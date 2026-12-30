@@ -4,6 +4,10 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ## [Unreleased]
 
+### Results
+
+- Recorded GitButler benchmark timeouts and a sampled checkout stall on a busy macOS host; the cause remains unconfirmed ([evidence](docs/gitbutler/MAPPING.md#benchmark-timeout-observation)).
+
 ### Added
 
 - A `git-http` backend (`--engine git-http`), the loopback control for self-hosted forges. No comparison has been recorded.
