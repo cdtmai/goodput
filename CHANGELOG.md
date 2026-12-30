@@ -10,6 +10,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Added
 
+- A GitButler backend (`--engine gitbutler`) with one `but` worktree per worker. Canonical `main` is a private Git ref, because a running `but` command can move `refs/heads/main` back ([measured](docs/gitbutler/MAPPING.md)). No comparison has been recorded.
 - A Sapling backend (`--engine sapling`) in Git-compatible mode, with `sl` workspaces and commits and Git publication. No comparison has been recorded.
 - A Pijul backend (`--engine pijul`). Its publish step is a cooperative lock, not a compare-and-swap: a writer bypassing it can leave `main` in an unverified state. No comparison has been recorded.
 - SourceFS in the landscape, with a [note on its availability and protocol](docs/sourcefs/AVAILABILITY.md). We found no public way to install it, so it is untested.

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Protocol
 
 from adapters import CHALLENGERS
+from adapters.gitbutler import GitButlerBackend
 from adapters.jj import JujutsuBackend
 from adapters.pijul import PijulBackend
 from adapters.sapling import SaplingBackend
@@ -138,7 +139,7 @@ class GitBackend:
 
 
 BACKENDS = {"git": GitBackend, "jj": JujutsuBackend, "pijul": PijulBackend,
-            "sapling": SaplingBackend}
+            "sapling": SaplingBackend, "gitbutler": GitButlerBackend}
 
 
 def limits(name):
