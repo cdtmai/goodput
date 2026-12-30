@@ -57,7 +57,9 @@ def executable():
     found = shutil.which(os.environ.get("BUT_BIN") or EXECUTABLE)
     if not found:
         return None
-    found = os.path.abspath(found)  # the client later runs from the temporary repository
+    # The client later runs from the temporary repository.
+    # Joined, not normalised: collapsing `..` as text would break a path through a symlink.
+    found = os.path.join(os.getcwd(), found)
     version = subprocess.run([found, "--version"], env=environment(isolated_home()),
                              capture_output=True, text=True, timeout=90)
     return found if version.stdout.startswith("but ") else None

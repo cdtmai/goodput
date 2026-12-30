@@ -21,7 +21,8 @@ CAPABILITIES = {"implemented": True, "task": "C1"}
 def executable():
     found = shutil.which(os.environ.get("JJ_BIN") or EXECUTABLE)
     # Absolute, because the client later runs from the temporary repository.
-    return os.path.abspath(found) if found else None
+    # Joined, not normalised: collapsing `..` as text would break a path through a symlink.
+    return os.path.join(os.getcwd(), found) if found else None
 
 
 def environment():
