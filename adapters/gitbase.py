@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 # A caller's limit on Git transports only restricts, so every subprocess keeps it.
+# Read once, at import: set it before starting Python. Later changes do not reach Git.
 ENV = {k: v for k, v in os.environ.items() if k == "GIT_ALLOW_PROTOCOL" or not k.startswith("GIT_")}
 ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
            GIT_AUTHOR_NAME="Replay", GIT_COMMITTER_NAME="Replay",
