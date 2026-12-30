@@ -30,7 +30,7 @@ def executable():
 
 def environment(home):
     """Ignore the user's Sapling and Git configuration."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("SL_", "HG", "GIT_"))}
+    env = {k: v for k, v in os.environ.items() if k == "GIT_ALLOW_PROTOCOL" or not k.startswith(("SL_", "HG", "GIT_"))}
     env.update(HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"), HGPLAIN="1", SL_CONFIG_PATH="",
                GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                GIT_AUTHOR_NAME="Replay", GIT_COMMITTER_NAME="Replay",

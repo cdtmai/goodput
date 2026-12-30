@@ -206,6 +206,14 @@ class BackendContract(unittest.TestCase):
             with self.assertRaisesRegex(NotImplementedError,"GIT_ALLOW_PROTOCOL"):
                 backend("git-http",Path(tmp),"pooled")
 
+    def test_git_subprocesses_keep_a_transport_restriction(self):
+        code = ("from adapters import gitbase,gitbutler,jj,sapling\n"
+                "for env in (gitbase.ENV,jj.environment(),sapling.environment('x')):\n"
+                "    print(env['GIT_ALLOW_PROTOCOL'])\n")
+        done = subprocess.run([sys.executable,"-B","-c",code],cwd=Path(__file__).parent,
+                              env=dict(os.environ,GIT_ALLOW_PROTOCOL="file"),capture_output=True,text=True)
+        self.assertEqual(done.stdout.split(),["file"]*3,done.stderr)
+
     def test_loopback_forge_publication_retries_only_a_held_lock(self):
         def publish(*advances, main="old"):
             # No server: the replies to each push and ref read are scripted.

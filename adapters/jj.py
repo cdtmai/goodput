@@ -24,7 +24,7 @@ def executable():
 
 def environment():
     """Ignore the user's jj and Git configuration."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("JJ_", "GIT_"))}
+    env = {k: v for k, v in os.environ.items() if k == "GIT_ALLOW_PROTOCOL" or not k.startswith(("JJ_", "GIT_"))}
     env.update(JJ_CONFIG=os.devnull, JJ_USER="Replay", JJ_EMAIL="worker@example.invalid",
                GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", LC_ALL="C")
     return env

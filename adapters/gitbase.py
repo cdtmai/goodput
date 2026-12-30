@@ -3,7 +3,8 @@ import os
 import subprocess
 import sys
 
-ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+# A caller's limit on Git transports only restricts, so every subprocess keeps it.
+ENV = {k: v for k, v in os.environ.items() if k == "GIT_ALLOW_PROTOCOL" or not k.startswith("GIT_")}
 ENV.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
            GIT_AUTHOR_NAME="Replay", GIT_COMMITTER_NAME="Replay",
            GIT_AUTHOR_EMAIL="worker@example.invalid", GIT_COMMITTER_EMAIL="worker@example.invalid",
