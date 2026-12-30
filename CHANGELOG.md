@@ -8,6 +8,10 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 - Recorded GitButler benchmark timeouts and a sampled checkout stall on a busy macOS host; the cause remains unconfirmed ([evidence](docs/gitbutler/MAPPING.md#benchmark-timeout-observation)).
 
+### Added
+
+- An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)). No comparison has been recorded.
+
 ## [0.1.0] - 2026-12-29
 
 First release: the runner, five backends (Git, Jujutsu, Pijul, Sapling, GitButler) and the recorded results. Only Jujutsu has been compared with Git. It includes the dated entries below.

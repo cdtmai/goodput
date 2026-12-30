@@ -1,0 +1,35 @@
+# python3 docs/oak/pairing.py CLIENT:SERVER ..., 2026-12-29T01:22Z, macOS 27.2.1 arm64
+# run under sandbox-exec with all non-loopback network denied
+client oak 0.102.1, server oak 0.109.1
+  push: exit 0
+  merge: exit 0
+client oak 0.101.0, server oak 0.109.1
+  push: exit 0
+  merge: exit 0
+client oak 0.109.1, server oak 0.109.1
+  push: exit 0
+  merge: exit 0
+client oak 0.103.0, server oak 0.103.0
+  push: exit 0
+  merge: exit 6 error: Server error: Merge publication was rejected with 404 Not Found; response body omitted to protect remote diagnostics
+client oak 0.105.0, server oak 0.105.0
+  push: exit 0
+  merge: exit 6 error: Server error: Merge publication was rejected with 404 Not Found; response body omitted to protect remote diagnostics
+client oak 0.107.0, server oak 0.107.0
+  push: exit 0
+  merge: exit 0
+client oak 0.108.2, server oak 0.108.2
+  push: exit 0
+  merge: exit 0
+client oak 0.112.0, server oak 0.112.0
+  push: exit 0
+  merge: exit 0
+client oak 0.102.1, server oak 0.102.1
+  push: exit 0
+  merge: exit 6 error: Server error: Merge failed: HTTP 404 Not Found
+client oak 0.102.1, server oak 0.105.0
+  push: exit 0
+  merge: exit 6 error: Server error: Merge failed: HTTP 404 Not Found
+client oak 0.102.1, server oak 0.108.2
+  push: exit 0
+  merge: exit 0

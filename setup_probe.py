@@ -7,13 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier, Semaphore
 from time import perf_counter
-from vcs import backend, BACKENDS
+from vcs import opened, BACKENDS
 
 
 def probe(n, serial, repeat, edits=False, matched=False, engine="git"):
-    with TemporaryDirectory() as tmp:
+    with TemporaryDirectory() as tmp, opened(engine, Path(tmp), "worktree") as v:
         root = Path(tmp)
-        v = backend(engine, root, "worktree")
         v.init_repo()
         for i in range(n if edits or matched else 1):
             (v.main / f"file{i}").write_text("base\n")

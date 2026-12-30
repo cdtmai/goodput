@@ -2,12 +2,14 @@
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Protocol
 
 from adapters import CHALLENGERS
 from adapters.gitbutler import GitButlerBackend
 from adapters.jj import JujutsuBackend
+from adapters.oak import OakBackend
 from adapters.pijul import PijulBackend
 from adapters.sapling import SaplingBackend
 
@@ -139,12 +141,25 @@ class GitBackend:
 
 
 BACKENDS = {"git": GitBackend, "jj": JujutsuBackend, "pijul": PijulBackend,
-            "sapling": SaplingBackend, "gitbutler": GitButlerBackend}
+            "sapling": SaplingBackend, "gitbutler": GitButlerBackend, "oak": OakBackend}
 
 
 def limits(name):
     """A backend's weaker guarantees, available even when it could not be started."""
     return list(getattr(BACKENDS.get(name), "limits", ()))
+
+
+@contextmanager
+def opened(name, root, mode, make=None):
+    """A backend that is closed before its root is removed, on success or failure.
+
+    A backend that starts processes defines close(); the others need nothing.
+    """
+    v = (make or backend)(name, root, mode)
+    try:
+        yield v
+    finally:
+        getattr(v, "close", lambda: None)()
 
 
 def backend(name, root, mode) -> VCSBackend:
