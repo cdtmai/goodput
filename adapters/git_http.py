@@ -7,18 +7,35 @@ adds to `git` is the cost of transport, which a forge's own features would come 
 """
 import os
 import secrets
+import shutil
 import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from time import perf_counter as clock
 
-from vcs import ENV, GitBackend, git
+from adapters.gitbase import ENV, GitBackend, git
 
 NAME = "git-http"
+# Far above anything the generated fixtures send.
+MAX_BODY = 64 * 2 ** 20
+
+
+def allowed():
+    """A caller that restricts Git transports without http keeps that restriction."""
+    protocols = os.environ.get("GIT_ALLOW_PROTOCOL")
+    return protocols is None or "http" in protocols.split(":")
+
+
+def executable():
+    return shutil.which("git") if allowed() else None
 
 
 def serve(projects):
-    """Serve the repositories under `projects`, only below a path nobody else knows."""
+    """Serve the repositories under `projects` on loopback, for a trusted host.
+
+    The random path keeps out accidental requests. It is not a security boundary: it shows
+    in Git's command line, so other processes on this host can learn it and push.
+    """
     token = secrets.token_hex(16)
 
     class Handler(BaseHTTPRequestHandler):
@@ -26,10 +43,14 @@ def serve(projects):
             pass
 
         def body(self):
+            """None if the request is larger than MAX_BODY."""
             if self.headers.get("Transfer-Encoding", "").lower() != "chunked":
-                return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                size = int(self.headers.get("Content-Length") or 0)
+                return self.rfile.read(size) if size <= MAX_BODY else None
             data = b""
             while size := int(self.rfile.readline().split(b";")[0], 16):
+                if len(data) + size > MAX_BODY:
+                    return None
                 data += self.rfile.read(size)
                 self.rfile.readline()
             self.rfile.readline()
@@ -40,6 +61,8 @@ def serve(projects):
             if not path.startswith(f"/{token}/") or ".." in path:
                 return self.send_error(404)
             body = self.body()
+            if body is None:
+                return self.send_error(413)
             env = dict(ENV, GIT_PROJECT_ROOT=str(projects), GIT_HTTP_EXPORT_ALL="1",
                        PATH_INFO=path[len(token) + 1:], QUERY_STRING=query,
                        REQUEST_METHOD=self.command, CONTENT_LENGTH=str(len(body)),
@@ -72,12 +95,14 @@ class GitHttpBackend(GitBackend):
     venue_class = "local_forge"
 
     def __init__(self, root, mode):
+        if not allowed():
+            raise NotImplementedError("git-http needs http, which GIT_ALLOW_PROTOCOL does not allow")
         if mode in ("clone", "reflink"):
             raise NotImplementedError(f"git-http adapter has no {mode} mode; workspaces are local worktrees")
         super().__init__(root, mode)
         self.version += " (git http-backend over loopback)"
         self.server = None
-        self.costs = dict(rtt=0., push=0., ref_advance=0.)
+        self.costs = dict(ref_read=0., push=0., ref_advance=0.)
         self.lock = threading.Lock()
 
     def init_repo(self):
@@ -109,7 +134,7 @@ class GitHttpBackend(GitBackend):
                 self.costs[cost] += clock() - start
 
     def server_main(self):
-        return self.remote("rtt", "ls-remote", self.url, "refs/heads/main").stdout.split()[0]
+        return self.remote("ref_read", "ls-remote", self.url, "refs/heads/main").stdout.split()[0]
 
     def snapshot(self):
         base = super().snapshot()
