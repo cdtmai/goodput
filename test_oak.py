@@ -132,6 +132,15 @@ class Oak(unittest.TestCase):
         self.assertEqual(self.v.oak(ws, "status", "--porcelain").stdout, "")
         self.assertNotEqual(self.v.tree(ws), clean)
 
+    def test_a_publication_adds_to_each_transport_cost(self):
+        before = self.v.transport_costs()
+        ws, revision = self.edit(0, "file")
+        self.assertTrue(self.v.publish(ws, revision, self.base, self.v.tree(ws)))
+        after = self.v.transport_costs()
+        self.assertEqual(sorted(after), ["push", "ref_advance", "ref_read"])
+        for cost in after:
+            self.assertGreater(after[cost], before[cost])
+
     def test_groups_are_reported_as_unsupported(self):
         left, a = self.edit(0, "file")
         right, b = self.edit(1, "other")

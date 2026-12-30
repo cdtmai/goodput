@@ -19,13 +19,15 @@ Every backend class declares `venue_class`, where its work happens; there is no 
 
 | `venue_class` | Meaning | Members |
 | --- | --- | --- |
-| `local_vcs` | A version-control tool on local disk | `git`, `jj`, `pijul`, `sapling`, `gitbutler`, `oak` |
-| `local_forge` | A self-hosted server on the same host, over loopback | none yet |
+| `local_vcs` | A version-control tool on local disk | `git`, `jj`, `pijul`, `sapling`, `gitbutler` |
+| `local_forge` | A self-hosted server on the same host, over loopback | [`oak`](adapters/oak.py) |
 | `remote_forge` | A hosted service across a network | none yet |
 
 Access is separate from venue. A closed system, or one whose server or credentials are missing, reports unsupported; it must not fall back to local Git.
 
-A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](vcs.py)), returning round-trip, push and ref-advance seconds separately.
+A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](vcs.py)), returning wall time of the commands that read the ref (`ref_read`), send objects (`push`) and move `main` (`ref_advance`); records carry them as `transport_s`. Each includes starting Git, the server's work and any retries, so none is a network round-trip time. They are summed over concurrent workers and include setup and audit.
+
+Oak is in `local_forge` because it publishes through `oak serve`, so it is not ranked against Git or the other local tools. Its clones and pulls also use the server and are not counted in `transport_s`.
 
 ### Generated data only, for remote adapters
 

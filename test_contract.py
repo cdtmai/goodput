@@ -191,6 +191,16 @@ class BackendContract(unittest.TestCase):
                         path.write_text("".join(json.dumps(r)+"\n" for r in rows*18))
                         self.assertRaisesRegex(ValueError,"venue class",compare.summary,path)
 
+    def test_oak_is_not_ranked_with_the_local_tools(self):
+        with self.assertRaisesRegex(ValueError,"different venue classes"):
+            one_venue([dict(engine="git"),dict(engine="oak")])
+
+    def test_every_forge_backend_reports_transport_costs(self):
+        for engine, cls in BACKENDS.items():
+            if cls.venue_class != "local_vcs":
+                with self.subTest(engine=engine):
+                    self.assertTrue(callable(getattr(cls,"transport_costs",None)))
+
     def test_every_record_carries_the_backend_limits(self):
         for engine in INSTALLED:
             with self.subTest(engine=engine):

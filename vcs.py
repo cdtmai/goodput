@@ -43,7 +43,7 @@ class ForgeBackend(VCSBackend, Protocol):
     venue_class: str
 
     def transport_costs(self) -> dict:
-        """Seconds spent so far, keyed rtt, push and ref_advance."""
+        """Wall seconds spent so far in commands to the server: ref_read, push, ref_advance."""
         ...
 
 
