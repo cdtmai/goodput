@@ -4,6 +4,10 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ## [Unreleased]
 
+### Results
+
+- Recorded GitButler benchmark timeouts and a sampled checkout stall on a busy macOS host; the cause remains unconfirmed ([evidence](docs/gitbutler/MAPPING.md#benchmark-timeout-observation)).
+
 ### Added
 
 - Forges and code storage in the [landscape](LANDSCAPE.md#forges-and-code-storage), with [sources](SOURCES.md). None has an adapter or a measurement.
