@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes to Goodput: code, results, method and decisions. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). There are no versioned releases yet, so entries are grouped by date (UTC).
+All notable changes to Goodput: code, results, method and decisions. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releases are numbered from 0.1.0; entries from before the first release are also grouped by date (UTC).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-29
+
+First release: the runner, five backends (Git, Jujutsu, Pijul, Sapling, GitButler) and the recorded results. Only Jujutsu has been compared with Git. It includes the dated entries below.
 
 ### Results
 
@@ -22,6 +26,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Changed
 
+- The README lists the runnable backends and how to run each, and no longer says that only Git is registered.
 - The work board shows where B1 and B2 stand.
 
 ## 2026-12-28
