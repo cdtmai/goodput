@@ -39,9 +39,11 @@ def storage(root):
 def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
            policy="serial_queue",batch=4,rate=0.,engine="git",verify_slots=4,
            conflict_mode="none", conflict_rate=0., backoff_ms=0.,
-           greedy=False, disjoint=False, smoke_ms=0.):
+           greedy=False, disjoint=False, smoke_ms=0., probe="published"):
     if not 0<=smoke_ms<=1000 or ((disjoint or smoke_ms) and not greedy):
         raise ValueError("smoke and disjoint require greedy packing")
+    if probe not in ("published","prefix") or (probe=="prefix" and not smoke_ms):
+        raise ValueError("probe is published or prefix; prefix needs smoke_ms")
     if greedy and kind in ("producer_first","readers_first"):
         raise ValueError("fanout is a static order control")
     if greedy and (engine!="git" or mode!="pooled" or policy!="batched_queue"):
@@ -155,11 +157,12 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                 if len(group)==batch or (disjoint and domain(name) in seen):
                     deferred.append(e)
                     continue
-                e.update(begin_s=now(),stale_by=len(snap[2])-e["generation"])
+                e.setdefault("begin_s",now())
+                e["stale_by"] = len(snap[2])-e["generation"]
                 record = dict(task=e["task"],attempt=e["attempt"],parent=parent,
-                              begin_s=e["begin_s"])
+                              begin_s=now())
                 probes.append(record)
-                if smoke_ms:
+                if smoke_ms and probe=="published":
                     sleep(smoke_ms/1000)
                     if incompatible(v,parent,name):
                         record.update(status="smoke_reject",end_s=now())
@@ -170,6 +173,18 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                     record.update(status="text_conflict",end_s=now())
                     conflicts.append(e)
                     continue
+                if probe=="prefix":
+                    # The targeted check reads the tree that would be published: prefix plus this edit.
+                    sleep(smoke_ms/1000)
+                    if incompatible(v,new,name):
+                        if tip==parent:
+                            record.update(status="smoke_reject",end_s=now())
+                            finish([e],"smoke_reject")
+                        else:
+                            # Not classified against an unpublished prefix: test again on a fresh parent.
+                            record.update(status="smoke_defer",end_s=now())
+                            deferred.append(e)
+                        continue
                 record.update(status="admit",end_s=now())
                 tip = new
                 group.append(e)
@@ -343,6 +358,7 @@ if __name__=="__main__":
     p.add_argument("--greedy",action="store_true")
     p.add_argument("--disjoint",action="store_true")
     p.add_argument("--smoke-ms",type=float,default=0.)
+    p.add_argument("--probe",choices=["published","prefix"],default="published")
     args = vars(p.parse_args())
     modes, policies = args.pop("modes"),args.pop("policies")
     for mode in modes:

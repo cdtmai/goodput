@@ -151,6 +151,22 @@ class AdmissionAndPacking(unittest.TestCase):
             self.assertEqual([e["status"] for e in r["events"]],["ok","smoke_reject"])
             self.assertEqual(len(r["checks"]),1)
 
+    def test_prefix_probe_sees_the_batch(self):
+        from queue_run import replay
+        # With no declared dependency both halves of a pair can reach one batch.
+        args = dict(kind="linked",policy="batched_queue",greedy=True,smoke_ms=1)
+        with self.assertRaises(ValueError):
+            replay("pooled",2,1,0,probe="prefix",policy="batched_queue",greedy=True)
+        seen = set()
+        for seed in range(1,9):
+            r = replay("pooled",2,1,.01,seed=seed,probe="prefix",**args)
+            self.assertEqual(r["verified"],1)
+            self.assertEqual(sorted(e["status"] for e in r["events"]),["ok","smoke_reject"])
+            # The mismatch never reaches the full check, batched or not.
+            self.assertEqual([c["status"] for c in r["checks"]],["ok"])
+            seen.update(p["status"] for p in r["probes"])
+        self.assertLessEqual(seen,{"admit","smoke_defer","smoke_reject"})
+
     def test_repack(self):
         from queue_run import replay
         r = replay("pooled",4,3,.01,policy="batched_queue",greedy=True,
