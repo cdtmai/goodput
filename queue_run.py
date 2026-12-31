@@ -39,11 +39,15 @@ def storage(root):
 def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
            policy="serial_queue",batch=4,rate=0.,engine="git",verify_slots=4,
            conflict_mode="none", conflict_rate=0., backoff_ms=0.,
-           greedy=False, disjoint=False, smoke_ms=0., probe="published"):
+           greedy=False, disjoint=False, smoke_ms=0., probe="published", keep_trees=None):
     if not 0<=smoke_ms<=1000 or ((disjoint or smoke_ms) and not greedy):
         raise ValueError("smoke and disjoint require greedy packing")
     if probe not in ("published","prefix") or (probe=="prefix" and not smoke_ms):
         raise ValueError("probe is published or prefix; prefix needs smoke_ms")
+    if keep_trees is not None:
+        keep_trees = Path(keep_trees).resolve()
+        if probe!="prefix" or keep_trees.exists():
+            raise ValueError("keep_trees needs the prefix probe and a path that does not exist yet")
     if greedy and kind in ("producer_first","readers_first"):
         raise ValueError("fanout is a static order control")
     if greedy and (engine!="git" or mode!="pooled" or policy!="batched_queue"):
@@ -175,7 +179,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                     continue
                 if probe=="prefix":
                     # The targeted check reads the tree that would be published: prefix plus this edit.
-                    record.update(batch=[g["task"] for g in group],
+                    record.update(batch=[g["task"] for g in group],commit=new,
                                   tree=git(v.main,"rev-parse",new+"^{tree}").stdout.strip())
                     sleep(smoke_ms/1000)
                     if incompatible(v,new,name):
@@ -319,7 +323,7 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
         extra = {k:after[k]-before[k] for k in before}
         total = len(credited)
         transport = {"transport_s":v.transport_costs()} if hasattr(v,"transport_costs") else {}
-        return dict(**transport,valid=True,limits=list(getattr(v,"limits",())),version=v.version,
+        result = dict(**transport,valid=True,limits=list(getattr(v,"limits",())),version=v.version,
                     venue_class=venue_class(engine),host=platform.system(),setup_s=setup,
                     active_s=elapsed,verified=total,active_tasks_s=total/elapsed,
                     inclusive_tasks_s=total/(elapsed+setup),base_bytes=sum(before.values()),
@@ -338,6 +342,14 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                     text_splits=sum(not a["clean"] and len(a["ids"])>1 for a in assemblies),
                     semantic_splits=sum(c["status"]=="semantic" and len(c["ids"])>1 for c in checks),
                     checks=checks,events=events)
+        if keep_trees is not None:
+            # Written after every measurement. One ref per probe keeps its commit in the bundle.
+            kept = [(i,p["commit"]) for i,p in enumerate(probes) if "commit" in p]
+            for i,commit in kept:
+                git(v.main,"update-ref",f"refs/probes/{i}",commit)
+            if kept:
+                git(v.main,"bundle","create",str(keep_trees),"--glob=refs/probes/*")
+        return result
 
 
 if __name__=="__main__":
@@ -361,6 +373,7 @@ if __name__=="__main__":
     p.add_argument("--disjoint",action="store_true")
     p.add_argument("--smoke-ms",type=float,default=0.)
     p.add_argument("--probe",choices=["published","prefix"],default="published")
+    p.add_argument("--keep-trees",help="write the commits the prefix probe checked to this new Git bundle")
     args = vars(p.parse_args())
     modes, policies = args.pop("modes"),args.pop("policies")
     for mode in modes:
