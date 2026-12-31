@@ -151,8 +151,8 @@ def evidence():
           if r.get("valid") and r["engine"] == "jj"]
     # Stop rather than draw a stale matrix if another backend's results are committed.
     for path in sorted(RESULTS.glob("*.jsonl*")):
-        # Scaling curves have their own chart; the matrix does not count them.
-        if path.name.startswith("scaling-"):
+        # This one archive has its own chart; the matrix does not count it.
+        if path.name == "scaling-5ca1.jsonl.xz":
             continue
         for row in records(path.name):
             for r in row.get("records", [row]):

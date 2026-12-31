@@ -24,7 +24,7 @@ Counting workspace setup (`inclusive_tasks_s`), the rate falls at high worker co
 
 ## Reading it
 
-The runner integrates and publishes in a single loop, and takes at most four changes per batch. Batches were already close to full at 10 workers (0.25 to 0.28 checks per landing, against 0.40 at 5). That explains why more workers would only queue: this curve shows the ceiling of one integrator with batches of four, which each adapter reaches at a different rate. It is an inference from the code and these counts. We did not vary the batch size to test it.
+The runner integrates and publishes in a single loop, and takes at most four changes per batch. Batches were already close to full at 10 workers (0.25 to 0.28 checks per landing, against 0.40 at 5). A likely explanation is that extra workers only queue once one integrator is filling its batches, so each curve flattens at that adapter's ceiling. This is an inference from the code and these counts, not a demonstrated cause: we did not vary the batch size or the number of integrators. The total is fixed at 100 tasks, so tasks per worker (rounds) also fall as workers rise, from 20 to 1, and these runs cannot separate the two.
 
 ## What ran
 
@@ -40,7 +40,7 @@ The [60 raw records](scaling-5ca1.jsonl.xz) hold every event. `charts.py` draws 
 
 ## Limits
 
-- **Shared host.** The 1-minute load before a run ranged from 2.2 to 17.1 (median 7.5), including load from the previous run. One session, nobody has reproduced it.
+- **Shared host.** The 1-minute load before a run ranged from 2.2 to 17.1 (median 7.5), including load from the previous run ([time, load and exit status of each run](scaling-5ca1-load.txt)). One session, nobody has reproduced it.
 - These are adapters, not tools. A different adapter for the same tool could be faster, and the four do different work per operation. Pijul publishes under a cooperative lock, not a compare-and-swap.
 - Not a matched comparison: the order of engines was fixed and nothing pairs the runs.
 - Independent edits on tiny generated repositories. No conflicts, no live agents, no remote, no RAM measurement.
