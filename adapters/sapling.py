@@ -24,6 +24,9 @@ def executable():
     found = shutil.which(os.environ.get("SL_BIN") or EXECUTABLE)
     if not found:
         return None
+    # The client later runs from the temporary repository.
+    # Joined, not normalised: collapsing `..` as text would break a path through a symlink.
+    found = os.path.join(os.getcwd(), found)
     version = subprocess.run([found, "--version"], capture_output=True, text=True)
     return found if version.stdout.startswith("Sapling ") else None
 
