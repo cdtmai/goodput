@@ -61,9 +61,12 @@ def executable():
     # The client later runs from the temporary repository. Join without normalising: collapsing
     # `..` as text would change where a path through a symlink leads.
     found = os.path.join(os.getcwd(), found)
-    said = subprocess.run([found, "--version"], env=environment(isolated_home()),
-                          capture_output=True, text=True, timeout=90).stdout.strip()
-    return found if said == VERSION else None
+    try:
+        probe = subprocess.run([found, "--version"], env=environment(isolated_home()),
+                               capture_output=True, text=True, timeout=90)
+    except (OSError, subprocess.TimeoutExpired):  # it cannot be launched, or it hangs
+        return None
+    return found if not probe.returncode and probe.stdout.strip() == VERSION else None
 
 
 def _stop(process):

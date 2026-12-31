@@ -17,6 +17,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Fixed
 
+- A Sapling, GitButler or Oak binary that cannot be launched, hangs or exits with an error is reported as unusable instead of crashing the benchmark and test discovery.
 - A relative `JJ_BIN`, `PIJUL_BIN`, `SL_BIN` or `BUT_BIN` no longer crashes the benchmark: the path is made absolute before the client runs from the temporary repository.
 
 ## [0.1.0] - 2026-12-29
