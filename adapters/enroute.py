@@ -92,6 +92,8 @@ class EnrouteBackend(git_http.GitHttpBackend):
         log = store / "enroute.log"
         for _ in range(3):  # another process can take a port between the probe and the bind
             port = free_ports()
+            # A node that failed to start may have left partial state behind.
+            shutil.rmtree(store / "server", ignore_errors=True)
             with log.open("w") as out:
                 process = subprocess.Popen(
                     [self.exe, "dev", "--port-base", str(port), "--dir", str(store / "server")],
