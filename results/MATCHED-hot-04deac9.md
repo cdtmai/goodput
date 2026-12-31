@@ -33,7 +33,7 @@ python3 -B matched.py summary ../matched-hot-oak-04deac9.jsonl --engine oak
 
 ## What ran
 
-`python3 matched.py run OUT --against NAME --kind hot` for each adapter, at commit `04deac9`, 29 December 2026, from a clean clone, one batch at a time. 64 runs per batch: 10 and 20 workers, pooled and cold, serial and batched queue, four seeds, two rounds, 0.05 s check delay, 4 verifier slots. `--kind hot` skews edits towards a few files. macOS arm64, 12 CPUs, Python 3.12, one shared host.
+`python3 matched.py run OUT --against NAME --kind hot` for each adapter, at commit `04deac972fc5f65bfd36ccb1d7aebf14c134d7c4` (`04deac9`), 29 December 2026, from a clean clone, one batch at a time. That commit is not in the history of `main`; to check the other batches with the summarizer that recorded them, run `git fetch https://github.com/cdtmai/goodput.git 04deac972fc5f65bfd36ccb1d7aebf14c134d7c4` and follow [these steps](MATCHED-f5e49df.md#what-ran). 64 runs per batch: 10 and 20 workers, pooled and cold, serial and batched queue, four seeds, two rounds, 0.05 s check delay, 4 verifier slots. `--kind hot` skews edits towards a few files. macOS arm64, 12 CPUs, Python 3.12, one shared host.
 
 The 1-minute load before a run, which includes what earlier runs left behind, was:
 

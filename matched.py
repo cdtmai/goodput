@@ -212,6 +212,26 @@ def checked(rows, expected=None):
     return plan, engines, found
 
 
+def pair_ratios(rows, engine, expected=None):
+    """Git over engine, verified tasks per second without setup, for each complete pair.
+
+    Also returns how many pairs were planned. The rows pass the same checks as for a summary.
+    """
+    if not rows:
+        raise ValueError("no rows to compare")
+    vcs.one_venue(rows)
+    plan, engines, found = checked(rows, expected)
+    if engines != ["git", engine]:
+        raise ValueError(f"these rows do not compare Git with {engine!r}: {engines}")
+    pairs = sorted({key[:4] for key in plan})
+    ratios = []
+    for pair in pairs:
+        git, other = found.get((*pair, "git")), found.get((*pair, engine))
+        if git and other and git["valid"] and other["valid"]:
+            ratios.append(git["active_tasks_s"] / other["active_tasks_s"])
+    return ratios, len(pairs)
+
+
 def summary(rows, expected=None):
     """Compare only complete pairs from the planned runs, within one venue class.
 

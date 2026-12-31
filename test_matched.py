@@ -159,6 +159,22 @@ class Matched(unittest.TestCase):
         with self.assertRaises(ValueError):
             matched.summary([good[0], good[0]], self.plan())
 
+    def test_chart_ratios_use_the_checked_pairs(self):
+        rows = self.rows(git1=4, jj1=2, git2=9, jj2=0, git3=9)
+        self.assertEqual(matched.pair_ratios(rows, "jj", self.plan()), ([2.0], 3))
+        # A pair with a missing partner is still counted as planned.
+        self.assertEqual(matched.pair_ratios(rows[:1], "jj", self.plan()), ([], 3))
+        with self.assertRaisesRegex(ValueError, "appears twice"):
+            matched.pair_ratios(rows + rows[:1], "jj", self.plan())
+        with self.assertRaisesRegex(ValueError, "not in the plan"):
+            matched.pair_ratios([dict(rows[0], seed=9)], "jj", self.plan())
+        with self.assertRaisesRegex(ValueError, "different \\['source'\\]"):
+            matched.pair_ratios([rows[0], dict(rows[1], source="y")], "jj", self.plan())
+        with self.assertRaisesRegex(ValueError, "do not compare Git with"):
+            matched.pair_ratios(rows, "pijul", self.plan())
+        with self.assertRaisesRegex(ValueError, "no rows"):
+            matched.pair_ratios([], "jj")
+
     def test_uncommitted_code_is_refused(self):
         with mock.patch("matched.output", return_value="?? stray.py"):
             with self.assertRaises(SystemExit):

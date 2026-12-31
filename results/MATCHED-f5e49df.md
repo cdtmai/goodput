@@ -34,9 +34,10 @@ Oak runs through a server, so it is in the `local_forge` [venue class](../ADAPTE
 | Pijul | 1.0.0-beta.26, built with `cargo install --locked` | 3.5 to 6.9 (4.4) |
 | Oak | 0.109.1 release binary, client and local server | 3.2 to 5.2 (4.0) |
 
-A summary checks rows against its version's plan, so run it from the recorded commit. The archives were committed after that commit: unpack one outside both checkouts and give the old summarizer its path. From the root of a checkout that has the archives:
+A summary checks rows against its version's plan, so run it from the recorded commit. The archives were committed after that commit: unpack one outside both checkouts and give the old summarizer its path. The recorded commit is not in the history of `main`, so fetch it first. From the root of a checkout that has the archives:
 
 ```sh
+git fetch https://github.com/cdtmai/goodput.git f5e49df5e8216902068f938522d55849c06c20cd
 git worktree add --detach ../goodput-f5e49df f5e49df5e8216902068f938522d55849c06c20cd
 xz -dc results/matched-sapling-f5e49df.jsonl.xz > ../matched-sapling-f5e49df.jsonl
 (cd ../goodput-f5e49df && python3 -B matched.py summary ../matched-sapling-f5e49df.jsonl)

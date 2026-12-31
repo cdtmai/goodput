@@ -10,6 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
+import matched
 import vcs
 import matplotlib
 
@@ -296,18 +297,6 @@ MATCHED = {"jj": "matched-b2d0995.jsonl.xz", **{name: f"matched-{name}-f5e49df.j
                                               for name in ("pijul", "gitbutler", "sapling", "oak")}}
 
 
-def pair_ratios(rows, name):
-    """Git over adapter, verified tasks per second without setup, for each complete pair."""
-    cells = defaultdict(dict)
-    for r in rows:
-        key = r["workers"], r["mode"], r["policy"], r["seed"]
-        cells[key][r["engine"]] = r
-    vcs.one_venue(rows)
-    ratios = [pair["git"]["active_tasks_s"] / pair[name]["active_tasks_s"]
-              for pair in cells.values() if pair["git"]["valid"] and pair[name]["valid"]]
-    return ratios, len(cells)
-
-
 def backend_ratios():
     # Only Git's venue class can be set beside Git, so a backend behind a server is left out.
     systems = [name for name in SYSTEMS
@@ -320,7 +309,9 @@ def backend_ratios():
             "so do not compare rows. Git won every complete pair.")
     highest = 0
     for row, name in enumerate(systems):
-        ratios, planned = pair_ratios(records(MATCHED[name]), name)
+        ratios, planned = matched.pair_ratios(records(MATCHED[name]), name)
+        if not ratios:
+            raise SystemExit(f"{MATCHED[name]}: no complete pair to draw")
         mid = median(ratios)
         highest = max(highest, *ratios)
         ax.hlines(row, min(ratios), max(ratios), color=BLUE, linewidth=2)
