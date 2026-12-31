@@ -137,6 +137,10 @@ QUEUE_FIELDS = [("active_tasks_s",), ("land_p99_s", "events"), ("attempts_per_ta
 BURST_FIELDS = [("goodput_per_s",), ("p99_s", "events"), ("events",), ("verified", "valid"), ("extra_bytes",)]
 
 
+# Archives left out of the charts by name. This one compares two local forges, not Git.
+NOT_CHARTED = {"matched-forge-enroute-d59752d.jsonl.xz"}
+
+
 def evidence():
     """Valid records that can fill a matrix cell, selected by content, not by hand.
 
@@ -155,6 +159,8 @@ def evidence():
     others = {name: [] for name in LABELS}
     # Stop rather than draw a stale matrix if unclassified results are committed.
     for path in sorted(RESULTS.glob("*.jsonl*")):
+        if path.name in NOT_CHARTED:
+            continue
         for row in records(path.name):
             for r in row.get("records", [row]):
                 backend = r.get("engine") or r.get("backend") or "git"

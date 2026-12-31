@@ -5,7 +5,10 @@
 
 run needs a clean Git clone, so that the recorded commit is the code that ran.
 
-Each file compares Git with one other backend, jj unless --against names another. A cell a
+Each file compares a base with one other backend: Git with jj unless --base or --against
+names others. Two backends other than Git as the base must share a venue class. Git as the
+base may be recorded against any backend, as earlier batches were, but summary refuses to
+compare venue classes, leaving only --engine for one backend's own runs. A cell a
 backend cannot run is recorded as unsupported and its pair is left out of both medians.
 Backends with weaker guarantees are named in the summary.
 
@@ -298,10 +301,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=("run", "summary"))
     p.add_argument("path")
-    p.add_argument("--against", choices=sorted(set(vcs.BACKENDS) - {"git"}), default="jj",
+    p.add_argument("--against", choices=sorted(vcs.BACKENDS), default="jj",
                    help="backend that run pairs with the base")
     p.add_argument("--base", choices=sorted(vcs.BACKENDS), default="git",
-                   help="backend that run compares against; one of the same venue class")
+                   help="backend to compare with; see the venue class rule above")
     p.add_argument("--kind", choices=KINDS, default="independent", help="edits that run makes")
     p.add_argument("--engine", choices=sorted(vcs.BACKENDS),
                    help="summary reports only this backend's rows, without a comparison")
