@@ -16,6 +16,7 @@ revision by copying a clone saved when `main` reached it: a file copy, not an Oa
 Client and server are the same 0.109.1 binary. Set OAK_BIN to use one that is not on PATH.
 """
 import atexit
+import contextlib
 import fcntl
 import hashlib
 import json
@@ -28,6 +29,7 @@ import threading
 import time
 import urllib.request
 import weakref
+from time import perf_counter as clock
 
 NAME = "oak"
 EXECUTABLE = "oak"
@@ -70,6 +72,7 @@ def _stop(process):
 
 
 class OakBackend:
+    venue_class = "local_forge"
     name = NAME
     max_group = 1
     limits = ("publish is a cooperative lock, not a compare-and-swap: `oak merge` takes no expected "
@@ -93,6 +96,8 @@ class OakBackend:
         self.contains = {}   # slot -> the main revision its files are based on
         self.copies = 0
         self.unverified = None  # why main may hold content nobody verified
+        self.costs = dict(ref_read=0., push=0., ref_advance=0.)
+        self.costs_lock = threading.Lock()  # publish() holds self.lock while it spends
         self._serve()
         self.version = f"{VERSION} (`oak serve`, one clone per slot)"
 
@@ -128,6 +133,19 @@ class OakBackend:
             raise RuntimeError(f"oak {args[0]}: {p.stderr} {p.stdout}")
         return p
 
+    def transport_costs(self):
+        with self.costs_lock:
+            return dict(self.costs)
+
+    @contextlib.contextmanager
+    def spending(self, cost):
+        start = clock()
+        try:
+            yield
+        finally:
+            with self.costs_lock:
+                self.costs[cost] += clock() - start
+
     def node(self, ws):
         return self.oak(ws, "hash").stdout.strip()
 
@@ -137,8 +155,9 @@ class OakBackend:
     def _head(self):
         """The server's `main`, read without changing any checkout."""
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(f"{self.url}/api/{REPOSITORY}/branches", timeout=30) as reply:
-            branches = json.load(reply)["branches"]
+        with self.spending("ref_read"):
+            with opener.open(f"{self.url}/api/{REPOSITORY}/branches", timeout=30) as reply:
+                branches = json.load(reply)["branches"]
         return next(b["head"] for b in branches if b["name"] == "main")
 
     def _internal(self, revision):
@@ -151,8 +170,10 @@ class OakBackend:
     def snapshot(self):
         self.oak(self.main, "commit")
         self.oak(self.main, "desc", "base")
-        self.oak(self.main, "push", "-r", self.url, "--repo", REPOSITORY)
-        self.oak(self.main, "merge")  # the first merge creates the server's main
+        with self.spending("push"):
+            self.oak(self.main, "push", "-r", self.url, "--repo", REPOSITORY)
+        with self.spending("ref_advance"):
+            self.oak(self.main, "merge")  # the first merge creates the server's main
         self.base = self._head()
         self._save(self.base)
         self.refresh(self.main, self.base)
@@ -192,7 +213,8 @@ class OakBackend:
     def commit(self, ws, message):
         self.oak(ws, "commit")
         self.oak(ws, "desc", message)  # the message of the squash commit
-        self.oak(ws, "push")
+        with self.spending("push"):
+            self.oak(ws, "push")
         made = self.node(ws)
         self.built_on[made] = self.contains[ws]
         return made
@@ -262,7 +284,8 @@ class OakBackend:
                 raise RuntimeError("wrong parent")
             # From here a failure can leave main advanced, so it is never a stale rejection.
             try:
-                self.oak(ws, "merge")
+                with self.spending("ref_advance"):
+                    self.oak(ws, "merge")
                 merged = self._head()
                 if self._content(self._save(merged)) != tree:
                     raise RuntimeError("main does not hold the verified content")

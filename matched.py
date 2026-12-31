@@ -76,7 +76,8 @@ def trial(options):
     except Exception as error:
         record = dict(valid=False, unsupported=isinstance(error, NotImplementedError),
                       error=str(error) or type(error).__name__,
-                      limits=vcs.limits(options["engine"]))
+                      limits=vcs.limits(options["engine"]),
+                      venue_class=vcs.venue_class(options["engine"]))
     finally:
         queue_run.backend = make
     return dict(options, operations=totals, **record)
@@ -124,6 +125,7 @@ def summary(rows, expected=None):
     Refuses a row that is not in the plan, differs from its planned configuration, appears
     twice or was recorded elsewhere. Planned runs that are absent are listed.
     """
+    vcs.one_venue(rows)
     plan = {identity(c): c for c in (expected or cells())}
     found = {}
     for r in rows:

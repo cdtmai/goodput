@@ -34,6 +34,7 @@ def environment():
 
 
 class JujutsuBackend:
+    venue_class = "local_vcs"
     name = NAME
 
     def __init__(self, root, mode):

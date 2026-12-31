@@ -90,7 +90,7 @@ def bench(engine, agents, overlap, repo_size, rounds, policy, delay, retries, se
         return {"p50": quantile(values, .5), "p99": quantile(values, .99), "samples": len(values)} if values else None
 
     return {
-        "engine": engine, "version": run["version"], "host": run["host"], "limits": run["limits"],
+        "engine": engine, "version": run["version"], "host": run["host"], "limits": run["limits"], "venue_class": run["venue_class"],
         "agents": agents, "overlap": overlap, "repo_size": repo_size, "rounds": rounds,
         "policy": policy, "check_delay_s": delay, "retries": retries, "seed": seed,
         "goodput_tasks_per_s": run["active_tasks_s"],

@@ -13,6 +13,31 @@ One registration in vcs.py selects a backend for bench.py, setup_probe.py and qu
 - publish(ws, revision, expected, tree) checks the tested tree and parent. Atomically advance canonical main only if its current value equals expected. Return false for a stale parent and raise on other failures. Never credit a private head or a deferred conflict. Include required export work in the publication cost.
 - audit(head, tree) checks the canonical target and makes its exact contents available at main for final verification. The shared runner owns task truth, retry limits and timing.
 
+## Venue classes
+
+Every backend class declares `venue_class`, where its work happens; there is no default. `matched.py summary`, `compare.py --summary` and `report.py` call `one_venue` (in [vcs.py](vcs.py)), which refuses unknown, mislabelled or mixed classes, so network latency never enters a comparison of local tools. Any new comparison or aggregation must call it too.
+
+| `venue_class` | Meaning | Members |
+| --- | --- | --- |
+| `local_vcs` | A version-control tool on local disk | `git`, `jj`, `pijul`, `sapling`, `gitbutler` |
+| `local_forge` | A self-hosted server on the same host, over loopback | [`oak`](adapters/oak.py) |
+| `remote_forge` | A hosted service across a network | none yet |
+
+Access is separate from venue. A closed system, or one whose server or credentials are missing, reports unsupported; it must not fall back to local Git.
+
+A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](vcs.py)), returning wall time of the commands that read the ref (`ref_read`), send objects (`push`) and move `main` (`ref_advance`); records carry them as `transport_s`. Each includes starting any client process, the server's work and any retries, so none is a network round-trip time. They are summed over concurrent workers and include setup and audit.
+
+Oak is in `local_forge` because it publishes through `oak serve`, so it is not ranked against Git or the other local tools. Its clones and pulls also use the server and are not counted in `transport_s`.
+
+### Generated data only, for remote adapters
+
+A remote adapter sends data off the machine. An opt-in flag cannot show that a repository is synthetic, so each adapter must also:
+
+- create the fixture itself, in a new directory it controls, and accept no repository or file path from the caller;
+- start from an empty configuration and environment: its own `HOME`, no inherited Git, SSH or credential-helper settings, and no remote other than the one it creates;
+- use only a credential issued for a dedicated throwaway account and passed to it explicitly, never a personal or project credential;
+- have tests showing that it refuses, before any network access, when one of these conditions fails.
+
 A backend with a weaker guarantee lists it in `limits`. Every result record carries that list and `goodput.py bench` prints it as a warning.
 
 **Ignored files are not covered equally.** The Git backend's `refresh` is `git reset --hard`, which leaves untracked and ignored files, and the jj backend leaves ignored files. Their `tree` checks do not see ignored files either. Pijul (a new clone), Sapling (a purge) and GitButler (a new worktree) remove them. The scripted workloads create no such files, so recorded runs are unaffected; a workload that writes caches or build output needs this fixed first, and until then Git and jj must not be said to discard all scratch state.

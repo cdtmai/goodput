@@ -66,6 +66,7 @@ def executable():
 
 
 class GitButlerBackend:
+    venue_class = "local_vcs"
     name = NAME
     limits = ("canonical main is a private Git ref, not a GitButler branch: a running `but` "
               "command can move refs/heads/main backwards",)

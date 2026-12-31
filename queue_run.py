@@ -11,7 +11,7 @@ from pathlib import Path
 from time import perf_counter as clock, sleep
 
 from packing import domain, incompatible, extend
-from vcs import backend, opened, limits, BACKENDS
+from vcs import venue_class, backend, opened, limits, BACKENDS
 from workload import fixture, verify, quantile
 
 POLICIES = ("serial_queue","optimistic_rebase","batched_queue")
@@ -297,7 +297,9 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
             peak = max(peak,outstanding)
         extra = {k:after[k]-before[k] for k in before}
         total = len(credited)
-        return dict(valid=True,limits=list(getattr(v,"limits",())),version=v.version,host=platform.system(),setup_s=setup,
+        transport = {"transport_s":v.transport_costs()} if hasattr(v,"transport_costs") else {}
+        return dict(**transport,valid=True,limits=list(getattr(v,"limits",())),version=v.version,
+                    venue_class=venue_class(engine),host=platform.system(),setup_s=setup,
                     active_s=elapsed,verified=total,active_tasks_s=total/elapsed,
                     inclusive_tasks_s=total/(elapsed+setup),base_bytes=sum(before.values()),
                     setup_delta_bytes=extra,setup_amplification=sum(extra.values())/sum(before.values()),
@@ -345,5 +347,5 @@ if __name__=="__main__":
                 result = replay(mode,policy=policy,**args)
             except Exception as exc:
                 result = dict(valid=False,unsupported=isinstance(exc,NotImplementedError),error=str(exc),
-                              limits=limits(args["engine"]))
+                              limits=limits(args["engine"]),venue_class=venue_class(args["engine"]))
             print(json.dumps(dict(mode=mode,policy=policy,**args,**result)),flush=True)

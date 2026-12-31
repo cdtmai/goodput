@@ -43,6 +43,7 @@ def environment(home):
 
 
 class SaplingBackend:
+    venue_class = "local_vcs"
     name = NAME
 
     def __init__(self, root, mode):
