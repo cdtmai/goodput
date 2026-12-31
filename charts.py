@@ -151,6 +151,9 @@ def evidence():
           if r.get("valid") and r["engine"] == "jj"]
     # Stop rather than draw a stale matrix if another backend's results are committed.
     for path in sorted(RESULTS.glob("*.jsonl*")):
+        # This one archive has its own chart; the matrix does not count it.
+        if path.name == "scaling-5ca1.jsonl.xz":
+            continue
         for row in records(path.name):
             for r in row.get("records", [row]):
                 backend = r.get("engine") or r.get("backend") or "git"
@@ -237,7 +240,47 @@ def coverage():
     save(fig, "benchmark-progress-matrix.png")
 
 
+def scaling():
+    rows = records("scaling-5ca1.jsonl.xz")
+    names = {"git": "Git worktrees", "jj": "Jujutsu", "sapling": "Sapling", "pijul": "Pijul"}
+    colours = {"git": BLUE, "jj": ORANGE, "sapling": "#2e9e6a", "pijul": "#8a5bd1"}
+    workers = sorted({r["workers"] for r in rows})
+
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.6))
+    fig.subplots_adjust(left=0.08, right=0.99, top=0.68, bottom=0.2, wspace=0.22)
+    heading(fig, "Past 10 workers, extra workers mostly added waiting",
+            "100 independent tasks per run, batched queue. Dot: each run. Line: median of 3 seeds.\n"
+            "Log scales. Tested at 5, 10, 20, 50 and 100 workers only.")
+    for ax, field, label in ((axes[0], "active_tasks_s", "Verified tasks per second"),
+                             (axes[1], "land_p99_s", "p99 seconds to land")):
+        for engine, name in names.items():
+            mids = []
+            for n in workers:
+                chosen = [r for r in rows if r["engine"] == engine and r["workers"] == n]
+                assert len(chosen) == 3 and all(r["valid"] and r["verified"] == 100 for r in chosen)
+                values = [r[field] for r in chosen]
+                ax.plot([n] * 3, values, "o", color=colours[engine], markersize=4)
+                mids.append(median(values))
+            ax.plot(workers, mids, color=colours[engine], linewidth=1.5, label=name)
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xticks(workers, workers)
+        ax.minorticks_off()
+        ax.set_xlabel("Concurrent scripted workers")
+        ax.set_title(label, fontsize=10, color=MUTED)
+        ax.yaxis.grid(True, color=GRID)
+        ax.tick_params(length=0)
+    for ax, ticks in zip(axes, ((1, 2, 5, 10, 20), (0.5, 1, 2, 5, 10, 20, 50))):
+        ax.set_yticks(ticks, ticks)
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, ncol=4, fontsize=9,
+               loc="upper left", bbox_to_anchor=(0.0, 0.825))
+    fig.text(0.01, 0.02, "One shared macOS host, tiny generated repositories. Adapters, not the tools. "
+             "Setup time is not included.", fontsize=8.5, color=MUTED)
+    save(fig, "d2-scaling-curve.png")
+
+
 if __name__ == "__main__":
+    scaling()
     setup_failures()
     verifier_capacity()
     coverage()
