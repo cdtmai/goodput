@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +17,16 @@ class EnrouteFileLimit(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaisesRegex(NotImplementedError, "ulimit -n"):
                     backend("enroute", Path(tmp), "pooled")
+
+    def test_a_binary_that_cannot_be_launched_is_unusable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "enroute"
+            exe.write_text("#!/nonexistent\n")
+            exe.chmod(0o755)
+            with mock.patch.dict(os.environ, ENROUTE_BIN=str(exe)), \
+                    mock.patch.object(enroute, "enough_files", return_value=True), \
+                    mock.patch.object(enroute.git_http, "allowed", return_value=True):
+                self.assertIsNone(enroute.executable())
 
 
 @unittest.skipUnless(enroute.executable(), f"needs {enroute.VERSION}, Git's http transport and `ulimit -n` {enroute.MIN_FILES}+")
