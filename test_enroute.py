@@ -35,6 +35,30 @@ class EnrouteFileLimit(unittest.TestCase):
                     self.assertIsNone(enroute.executable())
 
 
+class EnrouteStartup(unittest.TestCase):
+    def test_a_retry_gets_its_own_server_directory(self):
+        used, found = [], []
+
+        def node(command, **_):
+            server = Path(command[command.index("--dir") + 1])
+            used.append(server)
+            found.append(server.exists())
+            server.mkdir()
+            (server / "partial").write_text("left by a failed start\n")
+            return mock.Mock()
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("subprocess.Popen", side_effect=node), \
+                mock.patch.object(enroute, "free_ports", return_value=1), \
+                mock.patch.object(enroute.EnrouteBackend, "_ready", side_effect=[False, True]):
+            v = enroute.EnrouteBackend.__new__(enroute.EnrouteBackend)  # no binary needed
+            v.root, v.exe = Path(tmp), "enroute"
+            v.start_server()
+            v.close()
+        self.assertEqual(found, [False, False])
+        self.assertNotEqual(used[0], used[1])
+
+
 @unittest.skipUnless(enroute.executable(), f"needs {enroute.VERSION}, Git's http transport and `ulimit -n` {enroute.MIN_FILES}+")
 class EnrouteForge(unittest.TestCase):
     def test_server_refuses_a_stale_lease(self):
