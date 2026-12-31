@@ -1,3 +1,4 @@
+import time
 import unittest
 from bench import run
 from report import frontier, flatten
@@ -150,6 +151,53 @@ class AdmissionAndPacking(unittest.TestCase):
                        policy="batched_queue",greedy=True,disjoint=True,smoke_ms=2)
             self.assertEqual([e["status"] for e in r["events"]],["ok","smoke_reject"])
             self.assertEqual(len(r["checks"]),1)
+
+    def test_prefix_probe_sees_the_batch(self):
+        from queue_run import replay
+        # With no declared dependency both halves of a pair can reach one batch.
+        args = dict(kind="linked",policy="batched_queue",greedy=True,smoke_ms=1)
+        with self.assertRaises(ValueError):
+            replay("pooled",2,1,0,probe="prefix",policy="batched_queue",greedy=True)
+        seen = set()
+        for seed in range(1,9):
+            r = replay("pooled",2,1,.01,seed=seed,probe="prefix",**args)
+            self.assertEqual(r["verified"],1)
+            self.assertEqual(sorted(e["status"] for e in r["events"]),["ok","smoke_reject"])
+            # The mismatch never reaches the full check, batched or not.
+            self.assertEqual([c["status"] for c in r["checks"]],["ok"])
+            seen.update(p["status"] for p in r["probes"])
+        self.assertLessEqual(seen,{"admit","smoke_defer","smoke_reject"})
+
+    def test_prefix_probe_defers_then_classifies_on_a_fresh_parent(self):
+        import queue
+        from unittest import mock
+        from queue_run import replay
+
+        class BothReady(queue.Queue):
+            """Holds the first item until the second is queued, so both share a batch."""
+            def get(self,*args,**kwargs):
+                item = super().get(*args,**kwargs)
+                if not getattr(self,"waited",False):
+                    self.waited = True
+                    end = time.monotonic()+30
+                    while not self.qsize() and time.monotonic()<end:
+                        time.sleep(.005)
+                return item
+
+        with mock.patch("queue_run.queue.Queue",BothReady):
+            r = replay("pooled",2,1,0,kind="linked",policy="batched_queue",
+                       greedy=True,smoke_ms=1,probe="prefix")
+        first,deferred,again = r["probes"]
+        self.assertEqual([p["status"] for p in r["probes"]],["admit","smoke_defer","smoke_reject"])
+        self.assertEqual([deferred["task"],again["task"]],[deferred["task"]]*2)
+        self.assertEqual([first["batch"],deferred["batch"],again["batch"]],[[],[first["task"]],[]])
+        self.assertEqual(deferred["parent"],first["parent"])
+        self.assertNotEqual(again["parent"],first["parent"])
+        # The accepted prefix is what gets the full check and lands, without the deferred edit.
+        self.assertEqual([(c["ids"],c["status"],c["tree"]) for c in r["checks"]],
+                         [((first["task"],),"ok",first["tree"])])
+        self.assertNotEqual(deferred["tree"],first["tree"])
+        self.assertEqual(r["verified"],1)
 
     def test_repack(self):
         from queue_run import replay
