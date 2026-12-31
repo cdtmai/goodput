@@ -83,12 +83,15 @@ class EnrouteBackend(git_http.GitHttpBackend):
         self._stop_server = None
 
     def start_server(self):
-        log = self.root / "enroute.log"
+        # queue_run.storage counts what is under store/ as metadata.
+        store = self.root / "store"
+        store.mkdir(exist_ok=True)
+        log = store / "enroute.log"
         for _ in range(3):  # another process can take a port between the probe and the bind
             port = free_ports()
             with log.open("w") as out:
                 process = subprocess.Popen(
-                    [self.exe, "dev", "--port-base", str(port), "--dir", str(self.root / "server")],
+                    [self.exe, "dev", "--port-base", str(port), "--dir", str(store / "server")],
                     cwd=self.root, env=environment(self.root), stdout=out, stderr=out)
             self._stop_server = weakref.finalize(self, _stop, process)  # backstop for close()
             if self._ready(process, log):

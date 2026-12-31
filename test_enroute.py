@@ -5,7 +5,7 @@ from unittest import mock
 from urllib.parse import urlsplit
 
 from adapters import enroute
-from queue_run import replay
+from queue_run import replay, storage
 from vcs import backend, git, opened
 
 
@@ -36,6 +36,15 @@ class EnrouteForge(unittest.TestCase):
             self.assertTrue(v.publish(*first))
             self.assertFalse(v.publish(*second))
             v.audit(first[1], first[3])
+
+    def test_server_and_log_are_counted_as_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp, opened("enroute", Path(tmp), "pooled") as v:
+            v.init_repo()
+            (v.main / "file").write_bytes(b"x" * 4096)
+            before = storage(Path(tmp))
+            v.snapshot()  # pushes to the server
+            self.assertGreater(storage(Path(tmp))["metadata"], before["metadata"])
+            self.assertEqual(storage(Path(tmp))["files"], before["files"])
 
     def test_replay_reports_transport_costs(self):
         record = replay("pooled", 2, 1, 0, engine="enroute")
