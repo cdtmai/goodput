@@ -2,7 +2,7 @@
 
 [Work board](../SPRINT.md) · [Backend contract](../ADAPTER.md) · [Landscape](../LANDSCAPE.md) · [Evidence template](../docs/pilot/EVIDENCE.md)
 
-Git, Jujutsu, Pijul, Sapling, GitButler and Oak are registered. There are no results for the last four: follow each project's own install page.
+Git, Jujutsu, Pijul, Sapling, GitButler and Oak are registered. Each has a first matched run against Git ([jj](../results/MATCHED-b2d0995.md), [the others](../results/MATCHED-f5e49df.md)); none has been reproduced. Follow each project's own install page.
 
 ## Before you start
 
