@@ -170,6 +170,16 @@ class BackendContract(unittest.TestCase):
                 metadata=blocks("store","store/data"), caches=0,
                 files=blocks("main","main/store","main/store/data","main/parents","main/parents/data")))
 
+    @unittest.skipUnless(HTTP,"needs Git's http transport")
+    def test_git_http_server_repository_is_counted_as_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp, opened("git-http",Path(tmp),"pooled") as v:
+            v.init_repo()
+            (v.main/"file").write_bytes(b"x"*4096)
+            before = storage(Path(tmp))
+            v.snapshot()  # pushes to the server
+            self.assertGreater(storage(Path(tmp))["metadata"],before["metadata"])
+            self.assertEqual(storage(Path(tmp))["files"],before["files"])
+
     def test_every_backend_declares_a_venue_class(self):
         for engine, cls in BACKENDS.items():
             with self.subTest(engine=engine):
@@ -222,6 +232,15 @@ class BackendContract(unittest.TestCase):
                         self.addCleanup(link.close)
                         link.request("POST",path,body=body)
                         self.assertEqual(link.getresponse().status,413)
+            for headers, body in (({"Content-Length":"-1"}, b""),({"Transfer-Encoding":"chunked"}, b"-1\r\n")):
+                with self.subTest(negative=next(iter(headers))):
+                    link = http.client.HTTPConnection(url.hostname,url.port,timeout=30)
+                    self.addCleanup(link.close)
+                    link.putrequest("POST",path)
+                    for name,value in headers.items():
+                        link.putheader(name,value)
+                    link.endheaders(body)
+                    self.assertEqual(link.getresponse().status,413)
 
     def test_git_subprocesses_keep_a_transport_restriction(self):
         code = ("import sys; from adapters import gitbase,gitbutler,jj,sapling\n"
