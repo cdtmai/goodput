@@ -36,11 +36,12 @@ class EnrouteFileLimit(unittest.TestCase):
 
 
 class EnrouteStartup(unittest.TestCase):
-    def test_a_retry_starts_from_an_empty_server_directory(self):
-        found = []
+    def test_a_retry_gets_its_own_server_directory(self):
+        used, found = [], []
 
         def node(command, **_):
             server = Path(command[command.index("--dir") + 1])
+            used.append(server)
             found.append(server.exists())
             server.mkdir()
             (server / "partial").write_text("left by a failed start\n")
@@ -55,6 +56,7 @@ class EnrouteStartup(unittest.TestCase):
             v.start_server()
             v.close()
         self.assertEqual(found, [False, False])
+        self.assertNotEqual(used[0], used[1])
 
 
 @unittest.skipUnless(enroute.executable(), f"needs {enroute.VERSION}, Git's http transport and `ulimit -n` {enroute.MIN_FILES}+")

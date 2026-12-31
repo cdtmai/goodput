@@ -90,13 +90,13 @@ class EnrouteBackend(git_http.GitHttpBackend):
         store = self.root / "store"
         store.mkdir(exist_ok=True)
         log = store / "enroute.log"
-        for _ in range(3):  # another process can take a port between the probe and the bind
+        for attempt in range(3):  # another process can take a port between the probe and the bind
             port = free_ports()
-            # A node that failed to start may have left partial state behind.
-            shutil.rmtree(store / "server", ignore_errors=True)
+            # A node that failed to start may have left partial state, so none is reused.
+            server = store / f"server-{attempt}"
             with log.open("w") as out:
                 process = subprocess.Popen(
-                    [self.exe, "dev", "--port-base", str(port), "--dir", str(store / "server")],
+                    [self.exe, "dev", "--port-base", str(port), "--dir", str(server)],
                     cwd=self.root, env=environment(self.root), stdout=out, stderr=out)
             self._stop_server = weakref.finalize(self, _stop, process)  # backstop for close()
             if self._ready(process, log):
