@@ -107,11 +107,15 @@ class GitHttpBackend(GitBackend):
 
     def init_repo(self):
         super().init_repo()
+        self.url = self.start_server()
+
+    def start_server(self):
+        """Start the server for an empty repository and return its URL."""
         projects = self.root / "server"
         git(self.root, "init", "-q", "--bare", "-b", "main", str(projects / "repo.git"))
         git(projects / "repo.git", "config", "http.receivepack", "true")
         self.server, base = serve(projects)
-        self.url = base + "/repo.git"
+        return base + "/repo.git"
 
     def close(self):
         if self.server:
