@@ -60,9 +60,12 @@ def executable():
     # The client later runs from the temporary repository.
     # Joined, not normalised: collapsing `..` as text would break a path through a symlink.
     found = os.path.join(os.getcwd(), found)
-    version = subprocess.run([found, "--version"], env=environment(isolated_home()),
-                             capture_output=True, text=True, timeout=90)
-    return found if version.stdout.startswith("but ") else None
+    try:
+        version = subprocess.run([found, "--version"], env=environment(isolated_home()),
+                                 capture_output=True, text=True, timeout=90)
+    except (OSError, subprocess.TimeoutExpired):  # it cannot be launched, or it hangs
+        return None
+    return found if not version.returncode and version.stdout.startswith("but ") else None
 
 
 class GitButlerBackend:

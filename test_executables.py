@@ -1,9 +1,10 @@
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from adapters import gitbutler, jj, pijul, sapling
+from adapters import gitbutler, jj, oak, pijul, sapling
 
 
 class Executables(unittest.TestCase):
@@ -23,6 +24,22 @@ class Executables(unittest.TestCase):
     def test_dot_dot_is_left_for_the_system_to_resolve(self):
         self.check("/opt/link/../{}", "/opt/link/../{}")
         self.check("link/../{}", f"{Path.cwd()}/link/../{{}}")
+
+    def test_a_failed_version_probe_is_unusable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "client"
+            exe.touch(0o755)
+            for adapter, variable, version in ((sapling, "SL_BIN", "Sapling 0"), (gitbutler, "BUT_BIN", "but 0"),
+                                               (oak, "OAK_BIN", oak.VERSION)):
+                with mock.patch.dict("os.environ", {variable: str(exe)}):
+                    for name, script in (("cannot be launched", "#!/nonexistent\n"),
+                                         ("exits with an error", f"#!/bin/sh\necho '{version}'\nexit 1\n")):
+                        with self.subTest(variable, probe=name):
+                            exe.write_text(script)
+                            self.assertIsNone(adapter.executable())
+                    with self.subTest(variable, probe="hangs"), mock.patch.object(
+                            adapter.subprocess, "run", side_effect=subprocess.TimeoutExpired("client", 90)):
+                        self.assertIsNone(adapter.executable())
 
 
 if __name__ == "__main__":
