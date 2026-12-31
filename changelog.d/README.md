@@ -8,8 +8,8 @@ Changes that are not yet in [CHANGELOG.md](../CHANGELOG.md), one file per pull r
 - What changed, for someone outside the project.
 ```
 
-The sections are `Results`, `Added`, `Changed`, `Fixed` and `Removed`. Links are relative to this folder, so start a link to a file in the repository root with `../`.
+The sections are `Results`, `Added`, `Changed`, `Fixed`, `Removed` and `Decisions`. Links are relative to this folder, so start a link to a file in the repository root with `../`.
 
 ## At release
 
-Move each entry into its section of `CHANGELOG.md`, together with anything already under **Unreleased**, drop the `../` from links, and delete the fragment files. Keep this file.
+Move each entry into its section of `CHANGELOG.md`, together with anything already under **Unreleased**, rewrite relative links so they work from the repository root (drop a leading `../`, and put `changelog.d/` in front of links to files in this folder), and delete the fragment files. Keep this file.
