@@ -47,6 +47,10 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
     if greedy and (engine!="git" or mode!="pooled" or policy!="batched_queue"):
         raise ValueError("greedy requires pooled Git batched_queue")
     n = workers
+    # Decided before any work: whether a queue forms a group depends on timing, and a run that
+    # happened to publish one change at a time must not pass for a batched one.
+    if policy=="batched_queue" and batch>getattr(BACKENDS.get(engine),"max_group",batch):
+        raise NotImplementedError(f"{engine} cannot combine unmerged proposals, so it has no batched queue")
     if (not 0<=backoff_ms<=1000 or mode not in MODES or policy not in POLICIES or kind not in ("independent","hot","linked","producer_first","readers_first")
             or not 1<=n<=100 or not 1<=rounds<=20 or not 0<=delay<=10
             or not 0<=retries<=100 or not 1<=batch<=100 or not 1<=verify_slots<=100

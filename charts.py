@@ -10,6 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
+import vcs
 import matplotlib
 
 matplotlib.use("Agg")
@@ -126,6 +127,10 @@ def verifier_capacity():
 
 SYSTEMS = {"git": "Git worktrees", "jj": "Jujutsu", "pijul": "Pijul",
            "gitbutler": "GitButler", "sapling": "Sapling", "oak": "Oak"}
+# How a matched backend's measured cells are marked: "hybrid" publishes through Git,
+# "weaker" publishes under a cooperative lock instead of a compare-and-swap.
+LABELS = {"jj": "hybrid", "sapling": "hybrid", "gitbutler": "hybrid",
+          "pijul": "weaker", "oak": "weaker"}
 # Record fields that show a dimension was measured, per kind of evidence.
 QUEUE_FIELDS = [("active_tasks_s",), ("land_p99_s", "events"), ("attempts_per_task", "stale_rejections"),
                 ("verified", "valid"), ("setup_s", "setup_delta_bytes")]
@@ -135,9 +140,9 @@ BURST_FIELDS = [("goodput_per_s",), ("p99_s", "events"), ("events",), ("verified
 def evidence():
     """Valid records that can fill a matrix cell, selected by content, not by hand.
 
-    Returns (sprint, pilot, jj): queue_run records on worktree slots from the archived
-    sprint runs, early bench.py records that created worktrees, and the jj runs from the
-    matched Git and jj batches.
+    Returns (sprint, pilot, others): queue_run records on worktree slots from the archived
+    sprint runs, early bench.py records that created worktrees, and each other backend's
+    runs from the matched batches.
     """
     sprint = []
     for run in records("capacity-dcfd.jsonl.xz"):
@@ -147,16 +152,19 @@ def evidence():
                 sprint.append(record)
     pilot = [r for name in ("bursts.jsonl", "control.jsonl") for r in records(name)
              if r.get("valid") and r.get("mode") in ("worktree", "serial-setup")]
-    jj = [r for path in sorted(RESULTS.glob("matched-*.jsonl.xz")) for r in records(path.name)
-          if r.get("valid") and r["engine"] == "jj"]
-    # Stop rather than draw a stale matrix if another backend's results are committed.
+    others = {name: [] for name in LABELS}
+    # Stop rather than draw a stale matrix if unclassified results are committed.
     for path in sorted(RESULTS.glob("*.jsonl*")):
         for row in records(path.name):
             for r in row.get("records", [row]):
                 backend = r.get("engine") or r.get("backend") or "git"
-                if backend != "git" and not (backend == "jj" and path.name.startswith("matched-")):
+                if backend == "git":
+                    continue
+                if not (backend in LABELS and path.name.startswith("matched-")):
                     raise SystemExit(f"{path.name}: results for '{backend}'; add its criteria to coverage()")
-    return sprint, pilot, jj
+                if r.get("valid"):
+                    others[backend].append(r)
+    return sprint, pilot, others
 
 
 def cell(rows, fields, dimension, complete):
@@ -192,22 +200,26 @@ def git_cells(sprint, pilot, low, high):
 
 def coverage():
     """Every cell is computed from the selected records. Systems without records have none."""
-    sprint, pilot, jj = evidence()
+    sprint, pilot, others = evidence()
     columns = ["Throughput", "Latency", "Contention", "Correctness", "Workspace\ncost"]
     systems = list(SYSTEMS.values())
     git = {title: git_cells(sprint, pilot, low, high) for title, low, high in
            (("10 and 20 workers", 10, 20), ("100 workers", 100, 100), ("1,000 workers", 1000, 1000))}
-    # jj cells come only from the matched runs, which cover 10 and 20 workers.
-    other = {"Jujutsu": {"10 and 20 workers": git_cells(jj, [], 10, 20)}}
-    other["Jujutsu"]["10 and 20 workers"] = ["hybrid" if v == "yes" else v
-                                             for v in other["Jujutsu"]["10 and 20 workers"]]
+    # Other backends' cells come only from the matched runs, which cover 10 and 20 workers.
+    other = {}
+    for name, rows in others.items():
+        if rows:
+            values = [LABELS[name] if v == "yes" else v for v in git_cells(rows, [], 10, 20)]
+            other[SYSTEMS[name]] = {"10 and 20 workers": values}
     for title, values in git.items():
         print(title, values)
-    print("Jujutsu", other["Jujutsu"])
+    for system, values in other.items():
+        print(system, values["10 and 20 workers"])
     style = {"yes": (BLUE, "white", "recorded"), "part": (PALE_BLUE, INK, "no RAM"),
              "pilot": (PALE_BLUE, INK, "pilot"), "old": (PALE_BLUE, INK, "older\ncheck"),
              "bare": (PALE_BLUE, INK, "pilot,\nno RAM"),
              "hybrid": (PALE_BLUE, INK, "hybrid"),
+             "weaker": (PALE_BLUE, INK, "weaker\npublish"),
              "none": (PALE_GRAY, MUTED, "-")}
 
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.2), sharey=True)
@@ -232,12 +244,68 @@ def coverage():
             spine.set_visible(False)
     fig.text(0.01, 0.02, "pilot: a few early Linux burst runs, some of which failed during setup. older check: "
              "those runs\n"
-             "predate today's stronger final-state checks. hybrid: jj workspaces with Git publication. -: not measured.",
+             "predate today's stronger final-state checks. hybrid: publishes through Git. weaker publish: a cooperative "
+             "lock. -: not measured.",
              fontsize=8.5, color=MUTED)
     save(fig, "benchmark-progress-matrix.png")
+
+
+MATCHED = {"jj": "matched-b2d0995.jsonl.xz", **{name: f"matched-{name}-f5e49df.jsonl.xz"
+                                              for name in ("pijul", "gitbutler", "sapling", "oak")}}
+
+
+def pair_ratios(rows, name):
+    """Git over adapter, verified tasks per second without setup, for each complete pair."""
+    cells = defaultdict(dict)
+    for r in rows:
+        key = r["workers"], r["mode"], r["policy"], r["seed"]
+        cells[key][r["engine"]] = r
+    vcs.one_venue(rows)
+    ratios = [pair["git"]["active_tasks_s"] / pair[name]["active_tasks_s"]
+              for pair in cells.values() if pair["git"]["valid"] and pair[name]["valid"]]
+    return ratios, len(cells)
+
+
+def backend_ratios():
+    # Only Git's venue class can be set beside Git, so a backend behind a server is left out.
+    systems = [name for name in SYSTEMS
+               if name in MATCHED and vcs.venue_class(name) == vcs.venue_class("git")]
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    fig.subplots_adjust(left=0.19, right=0.98, top=0.76, bottom=0.23)
+    heading(fig, "Git beat each adapter in its own batch. This does not rank the adapters",
+            "Git ÷ adapter, verified tasks per second without setup. Dot: median ratio. "
+            "Line: lowest to highest pair.\nEach adapter ran against Git in its own batch, "
+            "so do not compare rows. Git won every complete pair.")
+    highest = 0
+    for row, name in enumerate(systems):
+        ratios, planned = pair_ratios(records(MATCHED[name]), name)
+        mid = median(ratios)
+        highest = max(highest, *ratios)
+        ax.hlines(row, min(ratios), max(ratios), color=BLUE, linewidth=2)
+        weaker = LABELS[name] == "weaker"
+        ax.plot(mid, row, "o", markersize=8, color="white" if weaker else BLUE,
+                markeredgecolor=BLUE, markeredgewidth=2)
+        note = f"{mid:.1f}   ({len(ratios)} of {planned} pairs)"
+        ax.text(max(ratios) + 0.3, row, note, va="center", fontsize=8.5)
+        print(name, f"{mid:.1f} {min(ratios):.1f} {max(ratios):.1f} {len(ratios)}/{planned}")
+    ax.axvline(1, color=MUTED, linewidth=1, linestyle="--")
+    ax.text(1.15, -0.55, "equal to Git", fontsize=8, color=MUTED, va="center")
+    ax.set_yticks(range(len(systems)), [SYSTEMS[n] + " adapter" for n in systems])
+    ax.set_ylim(len(systems) - 0.4, -0.8)
+    ax.set_xlim(0, highest + 4.5)
+    ax.set_xlabel("Times as many verified tasks per second with the Git backend")
+    ax.xaxis.grid(True, color=GRID)
+    ax.set_axisbelow(True)
+    ax.tick_params(length=0)
+    fig.text(0.01, 0.02, "One shared macOS host, one session per batch, 10 and 20 workers, independent edits, "
+             "tiny repositories.\nHollow dot: publishes under a cooperative lock, a weaker guarantee than Git's. "
+             "Oak runs through a server and is not ranked here.\nJujutsu ran earlier, on a busier host.",
+             fontsize=8.5, color=MUTED)
+    save(fig, "c6-matched-adapter-ratios.png")
 
 
 if __name__ == "__main__":
     setup_failures()
     verifier_capacity()
     coverage()
+    backend_ratios()
