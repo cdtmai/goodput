@@ -1,6 +1,6 @@
 """Matched engine runs: the same queue_run cells on each engine, every outcome kept.
 
-    python3 matched.py run OUT.jsonl [--against NAME] [--kind hot]
+    python3 matched.py run OUT.jsonl [--against NAME] [--base NAME] [--kind hot]
     python3 matched.py summary OUT.jsonl
 
 run needs a clean Git clone, so that the recorded commit is the code that ran.
@@ -80,9 +80,9 @@ SCOPE = ("setup_s is creating the workspaces. tasks/s excludes it; tasks/s_with_
 ENVIRONMENT = ("source", "git_version", "jj_version", "python", "platform", "machine", "cpus")
 
 
-def cells(against="jj", kind="independent"):
+def cells(against="jj", kind="independent", base="git"):
     """Every run in order. Neighbouring runs differ only by engine."""
-    engines = ("git", against)
+    engines = (base, against)
     for seed, workers, mode, policy in itertools.product(SEEDS, WORKERS, MODES, POLICIES):
         for engine in engines if seed % 2 else engines[::-1]:
             yield dict(engine=engine, mode=mode, policy=policy, workers=workers, seed=seed,
@@ -147,14 +147,16 @@ def provenance():
                 machine=platform.machine(), cpus=os.cpu_count())
 
 
-def run(path, trials=None, against="jj", kind="independent"):
+def run(path, trials=None, against="jj", kind="independent", base="git"):
+    if against == base or vcs.venue_class(against) != vcs.venue_class(base) and base != "git":
+        raise SystemExit(f"cannot compare {base} with {against}: name two backends of one venue class")
     host = provenance()
     with open(path, "x") as out:
-        for index, options in enumerate(trials or cells(against, kind)):
+        for index, options in enumerate(trials or cells(against, kind, base)):
             start = datetime.now(timezone.utc).isoformat(timespec="seconds")
             load = os.getloadavg()
             record = trial(options)
-            record.update(run_index=index, against=against, **host, start_utc=start,
+            record.update(run_index=index, against=against, base=base, **host, start_utc=start,
                           load_before=load, load_after=os.getloadavg())
             out.write(json.dumps(record) + "\n")
             out.flush()
@@ -176,20 +178,27 @@ def checked(rows, expected=None):
     absent = object()
     named = {r.get("against", absent) for r in rows}
     if len(named) > 1:
-        raise ValueError("one file compares Git with one backend; its rows name different ones "
-                         "or only some name it")
+        raise ValueError("one file compares a base with one backend; its rows name different "
+                         "ones or only some name it")
     against = named.pop()
+    # Rows recorded before the field existed compared with Git.
+    bases = {r.get("base", "git") for r in rows}
+    if len(bases) > 1:
+        raise ValueError(f"one file has one base: {sorted(map(str, bases))}")
+    base = bases.pop()
+    if base not in MAPPING:
+        raise ValueError(f"unknown base: {base!r}")
     if against is absent:
         against = "jj"
-    elif against == "git" or against not in MAPPING:
+    elif against == base or against not in MAPPING:
         raise ValueError(f"unknown comparison: {against!r}")
     if expected is None:
         kinds = {r.get("kind") for r in rows}
         if len(kinds) > 1 or not kinds <= set(KINDS):
             raise ValueError(f"one file holds one known kind of edit: {sorted(map(str, kinds))}")
-        expected = cells(against, kinds.pop())
+        expected = cells(against, kinds.pop(), base)
     expected = list(expected)
-    engines = sorted({c["engine"] for c in expected}, key=lambda name: (name != "git", name))
+    engines = sorted({c["engine"] for c in expected}, key=lambda name: (name != base, name))
     plan = {identity(c): c for c in expected}
     found = {}
     for r in rows:
@@ -290,13 +299,15 @@ def main():
     p.add_argument("command", choices=("run", "summary"))
     p.add_argument("path")
     p.add_argument("--against", choices=sorted(set(vcs.BACKENDS) - {"git"}), default="jj",
-                   help="backend that run pairs with Git")
+                   help="backend that run pairs with the base")
+    p.add_argument("--base", choices=sorted(vcs.BACKENDS), default="git",
+                   help="backend that run compares against; one of the same venue class")
     p.add_argument("--kind", choices=KINDS, default="independent", help="edits that run makes")
     p.add_argument("--engine", choices=sorted(vcs.BACKENDS),
                    help="summary reports only this backend's rows, without a comparison")
     a = p.parse_args()
     if a.command == "run":
-        run(a.path, against=a.against, kind=a.kind)
+        run(a.path, against=a.against, kind=a.kind, base=a.base)
     else:
         with open(a.path) as f:
             rows = [json.loads(line) for line in f]

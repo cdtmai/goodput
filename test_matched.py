@@ -110,6 +110,20 @@ class Matched(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "only some name it"):
             matched.summary([old[0], dict(old[1], against="jj")])
 
+    def test_a_base_other_than_git_pairs_within_its_venue_class(self):
+        plan = list(matched.cells("enroute", base="git-http"))
+        self.assertEqual({r["engine"] for r in plan}, {"git-http", "enroute"})
+        rows = [dict(r, against="enroute", base="git-http", valid=True, verified=20,
+                     active_tasks_s=1, inclusive_tasks_s=1, setup_s=1) for r in plan[:2]]
+        text = matched.summary(rows)
+        self.assertIn("10 pooled serial_queue git-http 1/4", text)
+        self.assertIn("10 pooled serial_queue enroute 1/4", text)
+        with self.assertRaisesRegex(ValueError, "one base"):
+            matched.summary([rows[0], dict(rows[1], base="git")])
+        for base, against in (("git-http", "git-http"), ("git-http", "jj")):
+            with self.subTest(against=against), self.assertRaises(SystemExit):
+                matched.run("unused", base=base, against=against)
+
     def test_every_backend_has_a_stated_mapping(self):
         self.assertEqual(set(matched.MAPPING), set(matched.vcs.BACKENDS))
 
