@@ -18,6 +18,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Fixed
 
+- `doctor` now lists the `git-http` and `enroute` backends and says when they cannot run.
 - A relative `JJ_BIN`, `PIJUL_BIN`, `SL_BIN` or `BUT_BIN` no longer crashes the benchmark: the path is made absolute before the client runs from the temporary repository.
 
 ## [0.1.0] - 2026-12-29
