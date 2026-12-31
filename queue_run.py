@@ -11,7 +11,7 @@ from pathlib import Path
 from time import perf_counter as clock, sleep
 
 from packing import domain, incompatible, extend
-from vcs import venue_class, backend, opened, limits, BACKENDS
+from vcs import venue_class, backend, opened, limits, BACKENDS, git
 from workload import fixture, verify, quantile
 
 POLICIES = ("serial_queue","optimistic_rebase","batched_queue")
@@ -175,6 +175,8 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
                     continue
                 if probe=="prefix":
                     # The targeted check reads the tree that would be published: prefix plus this edit.
+                    record.update(batch=[g["task"] for g in group],
+                                  tree=git(v.main,"rev-parse",new+"^{tree}").stdout.strip())
                     sleep(smoke_ms/1000)
                     if incompatible(v,new,name):
                         if tip==parent:
