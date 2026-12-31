@@ -3,10 +3,13 @@ import io
 import json
 import subprocess
 import sys
+import os
+import http.client
 import tempfile
 import threading
 import unittest
 from unittest import mock
+from urllib.parse import urlsplit
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -16,14 +19,15 @@ import compare
 import matched
 import report
 import setup_probe
-from adapters import CHALLENGERS, gitbutler, jj, oak, pijul, sapling
+from adapters import CHALLENGERS, gitbutler, jj, oak, pijul, sapling, git_http
 from queue_run import replay, storage, POLICIES
-from vcs import BACKENDS, VENUE_CLASSES, backend, one_venue, opened
+from vcs import BACKENDS, VENUE_CLASSES, backend, git, one_venue, opened
 from workload import fixture, verify
 
 # A challenger is tested only where its program is installed.
-OPTIONAL = {"jj": jj, "pijul": pijul, "sapling": sapling, "gitbutler": gitbutler, "oak": oak}
+OPTIONAL = {"git-http": git_http, "jj": jj, "pijul": pijul, "sapling": sapling, "gitbutler": gitbutler, "oak": oak}
 INSTALLED = [name for name in BACKENDS if name not in OPTIONAL or OPTIONAL[name].executable()]
+HTTP = "git-http" in INSTALLED
 
 
 class BackendContract(unittest.TestCase):
@@ -190,6 +194,73 @@ class BackendContract(unittest.TestCase):
                         path = Path(tmp)/"rows.jsonl"
                         path.write_text("".join(json.dumps(r)+"\n" for r in rows*18))
                         self.assertRaisesRegex(ValueError,"venue class",compare.summary,path)
+
+    def test_adapters_import_on_their_own(self):
+        for module in ("gitbase","git_http","gitbutler","jj","oak","pijul","sapling"):
+            with self.subTest(module=module):
+                done = subprocess.run([sys.executable,"-B","-c",f"import adapters.{module}"],
+                                      cwd=Path(__file__).parent,capture_output=True,text=True)
+                self.assertEqual(done.returncode,0,done.stderr)
+
+    def test_loopback_forge_keeps_a_transport_restriction(self):
+        with mock.patch.dict(os.environ,GIT_ALLOW_PROTOCOL="file"), tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(git_http.executable())
+            with self.assertRaisesRegex(NotImplementedError,"GIT_ALLOW_PROTOCOL"):
+                backend("git-http",Path(tmp),"pooled")
+
+    @unittest.skipUnless(HTTP,"http transport not allowed here")
+    def test_loopback_forge_refuses_oversized_requests(self):
+        with tempfile.TemporaryDirectory() as tmp, opened("git-http",Path(tmp),"pooled") as v:
+            v.init_repo()
+            url = urlsplit(v.url)
+            self.assertEqual(url.hostname,"127.0.0.1")
+            path = url.path+"/git-receive-pack"
+            with mock.patch("adapters.git_http.MAX_BODY",8):
+                for body in (b"x"*9, iter([b"x"*5,b"x"*5])):  # declared length, then chunked
+                    with self.subTest(chunked=not isinstance(body,bytes)):
+                        link = http.client.HTTPConnection(url.hostname,url.port,timeout=30)
+                        self.addCleanup(link.close)
+                        link.request("POST",path,body=body)
+                        self.assertEqual(link.getresponse().status,413)
+
+    def test_git_subprocesses_keep_a_transport_restriction(self):
+        code = ("import sys; from adapters import gitbase,gitbutler,jj,sapling\n"
+                "for env in (gitbase.ENV,jj.environment(),sapling.environment('x'),gitbutler.environment(sys.argv[1])):\n"
+                "    print(env['GIT_ALLOW_PROTOCOL'])\n")
+        with tempfile.TemporaryDirectory() as home:  # GitButler writes its settings there
+            done = subprocess.run([sys.executable,"-B","-c",code,home],cwd=Path(__file__).parent,
+                                  env=dict(os.environ,GIT_ALLOW_PROTOCOL="file"),capture_output=True,text=True)
+        self.assertEqual(done.stdout.split(),["file"]*4,done.stderr)
+
+    def test_loopback_forge_publication_retries_only_a_held_lock(self):
+        def publish(*advances, main="old"):
+            # No server: the replies to each push and ref read are scripted.
+            v = object.__new__(git_http.GitHttpBackend)
+            v.main, v.url = Path("."), "unused"
+            replies = iter([subprocess.CompletedProcess([],code,out,"") for code,out in advances])
+            v.remote = lambda cost,*args,**kw: next(replies) if cost=="ref_advance" else None
+            v.server_main = lambda: main
+            facts = subprocess.CompletedProcess([],0,"old tree","")
+            with mock.patch("adapters.git_http.git",return_value=facts):
+                return v.publish(None,"new","old","tree")
+
+        self.assertTrue(publish((1,"cannot lock ref"),(0," \trefs")))
+        self.assertFalse(publish((0,"=\trefs")))
+        self.assertFalse(publish((1,"stale info"),main="other"))
+        with self.assertRaises(RuntimeError):
+            publish((1,"server exploded"))
+        with self.assertRaises(RuntimeError):
+            publish(*[(1,"cannot lock ref")]*50)
+
+    @unittest.skipUnless(HTTP,"http transport not allowed here")
+    def test_loopback_forge_reports_transport_costs(self):
+        costs = replay("pooled",2,1,0,engine="git-http")["transport_s"]
+        self.assertEqual(sorted(costs),["push","ref_advance","ref_read"])
+        self.assertTrue(all(seconds>0 for seconds in costs.values()))
+        with tempfile.TemporaryDirectory() as tmp, opened("git-http",Path(tmp),"pooled") as v:
+            v.init_repo()
+            stranger = v.url.rsplit("/",2)[0]+"/guess/repo.git"
+            self.assertTrue(git(v.main,"ls-remote",stranger,check=False).returncode)
 
     def test_oak_is_not_ranked_with_the_local_tools(self):
         with self.assertRaisesRegex(ValueError,"different venue classes"):

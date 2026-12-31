@@ -31,7 +31,7 @@ CANONICAL = "refs/goodput/main"
 
 def environment(home):
     """Ignore the user's GitButler and Git configuration, and turn metrics off."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("BUT_", "GIT_", "XDG_"))}
+    env = {k: v for k, v in os.environ.items() if k == "GIT_ALLOW_PROTOCOL" or not k.startswith(("BUT_", "GIT_", "XDG_"))}
     env.update(HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"),
                XDG_DATA_HOME=os.path.join(home, ".local", "share"),
                XDG_CACHE_HOME=os.path.join(home, ".cache"), NO_COLOR="1",

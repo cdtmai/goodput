@@ -20,12 +20,14 @@ Every backend class declares `venue_class`, where its work happens; there is no 
 | `venue_class` | Meaning | Members |
 | --- | --- | --- |
 | `local_vcs` | A version-control tool on local disk | `git`, `jj`, `pijul`, `sapling`, `gitbutler` |
-| `local_forge` | A self-hosted server on the same host, over loopback | [`oak`](adapters/oak.py) |
+| `local_forge` | A self-hosted server on the same host, over loopback | [`git-http`](adapters/git_http.py), [`oak`](adapters/oak.py) |
 | `remote_forge` | A hosted service across a network | none yet |
 
 Access is separate from venue. A closed system, or one whose server or credentials are missing, reports unsupported; it must not fall back to local Git.
 
 A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](vcs.py)), returning wall time of the commands that read the ref (`ref_read`), send objects (`push`) and move `main` (`ref_advance`); records carry them as `transport_s`. Each includes starting any client process, the server's work and any retries, so none is a network round-trip time. They are summed over concurrent workers and include setup and audit.
+
+`git-http` is the control for `local_forge`: Git's workspaces, with `main` in a bare repository behind `git http-backend` on 127.0.0.1. It pushes the candidate, then advances `main` with `--force-with-lease`, so the server compares and swaps. It has no `clone` or `reflink` mode, and its server starts one `git http-backend` process per request. It assumes a trusted host: the server is not a security boundary. Where `GIT_ALLOW_PROTOCOL` is set without `http`, it reports unsupported. Set it before starting Python: Git subprocesses take their environment at import.
 
 Oak is in `local_forge` because it publishes through `oak serve`, so it is not ranked against Git or the other local tools. Its clones and pulls also use the server and are not counted in `transport_s`.
 
