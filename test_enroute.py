@@ -1,4 +1,5 @@
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,15 +19,20 @@ class EnrouteFileLimit(unittest.TestCase):
                 with self.assertRaisesRegex(NotImplementedError, "ulimit -n"):
                     backend("enroute", Path(tmp), "pooled")
 
-    def test_a_binary_that_cannot_be_launched_is_unusable(self):
-        with tempfile.TemporaryDirectory() as tmp:
+    def test_a_failed_version_probe_is_unusable(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(enroute, "enough_files", return_value=True), \
+                mock.patch.object(enroute.git_http, "allowed", return_value=True):
             exe = Path(tmp) / "enroute"
-            exe.write_text("#!/nonexistent\n")
-            exe.chmod(0o755)
-            with mock.patch.dict(os.environ, ENROUTE_BIN=str(exe)), \
-                    mock.patch.object(enroute, "enough_files", return_value=True), \
-                    mock.patch.object(enroute.git_http, "allowed", return_value=True):
-                self.assertIsNone(enroute.executable())
+            exe.touch(0o755)
+            with mock.patch.dict(os.environ, ENROUTE_BIN=str(exe)):
+                for name, script in (("cannot be launched", "#!/nonexistent\n"),
+                                     ("exits with an error", f"#!/bin/sh\necho '{enroute.VERSION}'\nexit 1\n")):
+                    with self.subTest(name):
+                        exe.write_text(script)
+                        self.assertIsNone(enroute.executable())
+                with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired("enroute", 90)):
+                    self.assertIsNone(enroute.executable())
 
 
 @unittest.skipUnless(enroute.executable(), f"needs {enroute.VERSION}, Git's http transport and `ulimit -n` {enroute.MIN_FILES}+")

@@ -41,11 +41,11 @@ def executable():
     # `..` as text would change where a path through a symlink leads.
     found = os.path.join(os.getcwd(), found)
     try:
-        said = subprocess.run([found, "--version"], env=environment(os.devnull),
-                              capture_output=True, text=True, timeout=90).stdout.strip()
+        probe = subprocess.run([found, "--version"], env=environment(os.devnull),
+                               capture_output=True, text=True, timeout=90)
     except (OSError, subprocess.TimeoutExpired):  # it cannot be launched, or it hangs
         return None
-    return found if said == VERSION else None
+    return found if not probe.returncode and probe.stdout.strip() == VERSION else None
 
 
 def free_ports():
