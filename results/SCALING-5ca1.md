@@ -16,7 +16,7 @@ Median of three seeds, with the lowest and highest run in brackets.
 | p99 seconds to land | 5 workers | 10 | 20 | 50 | 100 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Git | 0.36 | 0.61 | 1.03 | 2.28 | 4.59 |
-| jj | 1.82 | 3.05 | 7.11 | 17.4 | 27.0 |
+| jj | 1.82 | 3.05 | 7.11 | 17.4 | 26.9 |
 | Sapling | 3.99 | 7.08 | 15.1 | 33.8 | 61.8 |
 | Pijul | 3.19 | 5.83 | 10.0 | 23.7 | 31.1 |
 
