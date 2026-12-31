@@ -1,0 +1,121 @@
+10:21:45 seed=1 w=5 git load={ 2.24 2.21 2.52 }
+  exit=0
+10:21:52 seed=1 w=5 jj load={ 2.38 2.24 2.53 }
+  exit=0
+10:22:22 seed=1 w=5 sapling load={ 3.33 2.47 2.60 }
+  exit=0
+10:23:38 seed=1 w=5 pijul load={ 4.31 2.94 2.76 }
+  exit=0
+10:24:09 seed=1 w=10 git load={ 7.44 3.77 3.06 }
+  exit=0
+10:24:14 seed=1 w=10 jj load={ 7.09 3.75 3.06 }
+  exit=0
+10:24:40 seed=1 w=10 sapling load={ 6.07 3.79 3.09 }
+  exit=0
+10:25:42 seed=1 w=10 pijul load={ 4.95 3.93 3.20 }
+  exit=0
+10:26:22 seed=1 w=20 git load={ 5.85 4.41 3.41 }
+  exit=0
+10:26:27 seed=1 w=20 jj load={ 5.54 4.37 3.40 }
+  exit=0
+10:26:54 seed=1 w=20 sapling load={ 4.86 4.31 3.42 }
+  exit=0
+10:27:58 seed=1 w=20 pijul load={ 6.31 4.87 3.69 }
+  exit=0
+10:28:37 seed=1 w=50 git load={ 11.23 6.30 4.26 }
+  exit=0
+10:28:43 seed=1 w=50 jj load={ 11.21 6.37 4.30 }
+  exit=0
+10:29:14 seed=1 w=50 sapling load={ 8.05 6.12 4.29 }
+  exit=0
+10:30:18 seed=1 w=50 pijul load={ 6.78 6.38 4.53 }
+  exit=0
+10:31:00 seed=1 w=100 git load={ 12.41 7.93 5.19 }
+  exit=0
+10:31:08 seed=1 w=100 jj load={ 11.50 7.81 5.17 }
+  exit=0
+10:31:46 seed=1 w=100 sapling load={ 9.51 7.85 5.31 }
+  exit=0
+10:32:55 seed=1 w=100 pijul load={ 9.82 8.87 5.93 }
+  exit=0
+10:33:36 seed=2 w=5 git load={ 13.39 10.10 6.53 }
+  exit=0
+10:33:42 seed=2 w=5 jj load={ 12.64 10.00 6.51 }
+  exit=0
+10:34:13 seed=2 w=5 sapling load={ 8.78 9.33 6.39 }
+  exit=0
+10:35:29 seed=2 w=5 pijul load={ 4.92 8.03 6.15 }
+  exit=0
+10:36:10 seed=2 w=10 git load={ 6.31 8.05 6.25 }
+  exit=0
+10:36:15 seed=2 w=10 jj load={ 5.96 7.95 6.23 }
+  exit=0
+10:36:41 seed=2 w=10 sapling load={ 5.07 7.57 6.14 }
+  exit=0
+10:37:43 seed=2 w=10 pijul load={ 4.07 6.84 5.96 }
+  exit=0
+10:38:21 seed=2 w=20 git load={ 7.20 7.42 6.22 }
+  exit=0
+10:38:26 seed=2 w=20 jj load={ 6.79 7.33 6.20 }
+  exit=0
+10:38:55 seed=2 w=20 sapling load={ 8.06 7.57 6.32 }
+  exit=0
+10:39:58 seed=2 w=20 pijul load={ 5.02 6.82 6.12 }
+  exit=0
+10:40:49 seed=2 w=50 git load={ 17.05 9.75 7.24 }
+  exit=0
+10:40:56 seed=2 w=50 jj load={ 15.28 9.61 7.22 }
+  exit=0
+10:41:27 seed=2 w=50 sapling load={ 10.15 8.90 7.05 }
+  exit=0
+10:42:31 seed=2 w=50 pijul load={ 6.83 8.31 6.97 }
+  exit=0
+10:43:08 seed=2 w=100 git load={ 8.46 8.68 7.16 }
+  exit=0
+10:43:17 seed=2 w=100 jj load={ 7.47 8.46 7.10 }
+  exit=0
+10:43:55 seed=2 w=100 sapling load={ 6.00 7.99 6.99 }
+  exit=0
+10:45:05 seed=2 w=100 pijul load={ 8.15 8.63 7.33 }
+  exit=0
+10:45:53 seed=3 w=5 git load={ 10.42 9.34 7.68 }
+  exit=0
+10:45:59 seed=3 w=5 jj load={ 9.67 9.20 7.64 }
+  exit=0
+10:46:29 seed=3 w=5 sapling load={ 7.25 8.67 7.50 }
+  exit=0
+10:47:44 seed=3 w=5 pijul load={ 5.42 7.75 7.24 }
+  exit=0
+10:48:24 seed=3 w=10 git load={ 8.46 8.12 7.40 }
+  exit=0
+10:48:28 seed=3 w=10 jj load={ 8.10 8.05 7.38 }
+  exit=0
+10:48:54 seed=3 w=10 sapling load={ 6.49 7.68 7.26 }
+  exit=0
+10:49:55 seed=3 w=10 pijul load={ 5.20 7.08 7.06 }
+  exit=0
+10:50:34 seed=3 w=20 git load={ 12.78 8.79 7.69 }
+  exit=0
+10:50:39 seed=3 w=20 jj load={ 12.80 8.86 7.72 }
+  exit=0
+10:51:06 seed=3 w=20 sapling load={ 10.31 8.60 7.66 }
+  exit=0
+10:52:09 seed=3 w=20 pijul load={ 6.74 7.88 7.45 }
+  exit=0
+10:52:47 seed=3 w=50 git load={ 8.89 8.36 7.65 }
+  exit=0
+10:52:53 seed=3 w=50 jj load={ 8.26 8.24 7.61 }
+  exit=0
+10:53:24 seed=3 w=50 sapling load={ 5.98 7.69 7.43 }
+  exit=0
+10:54:26 seed=3 w=50 pijul load={ 4.82 7.08 7.22 }
+  exit=0
+10:55:08 seed=3 w=100 git load={ 11.30 8.42 7.70 }
+  exit=0
+10:55:16 seed=3 w=100 jj load={ 11.27 8.46 7.72 }
+  exit=0
+10:55:55 seed=3 w=100 sapling load={ 7.58 7.87 7.54 }
+  exit=0
+10:57:28 seed=3 w=100 pijul load={ 9.13 8.80 7.97 }
+  exit=0
+DONE
