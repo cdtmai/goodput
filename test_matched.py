@@ -22,6 +22,14 @@ class Matched(unittest.TestCase):
             first[key] = first.get(key, 0) + 1
         self.assertEqual(sorted(first), [(1, "git"), (2, "jj"), (3, "git"), (4, "jj")])
 
+    def test_a_file_holds_one_kind_of_edit(self):
+        hot = list(matched.cells("jj", "hot"))
+        self.assertEqual({r["kind"] for r in hot}, {"hot"})
+        row = dict(hot[0], valid=True, verified=20, active_tasks_s=1, inclusive_tasks_s=1, setup_s=1)
+        self.assertIn("seed=1: jj missing", matched.summary([row]))
+        with self.assertRaisesRegex(ValueError, "one known kind"):
+            matched.summary([row, dict(row, engine="jj", kind="independent")])
+
     def test_records_keep_operations_and_failures(self):
         small = dict(next(matched.cells()), workers=2, delay=0)
         engines = ["git", "jj"] if jj.executable() else ["git"]
@@ -41,6 +49,76 @@ class Matched(unittest.TestCase):
             self.assertEqual(row["operations"]["refresh"]["calls"], len(row["events"]))
         self.assertFalse(rows[-1]["valid"])
         self.assertIn("error", rows[-1])
+
+    def test_each_file_pairs_git_with_one_other_backend(self):
+        runs = list(matched.cells("oak"))
+        self.assertEqual({r["engine"] for r in runs}, {"git", "oak"})
+        self.assertEqual(len(runs), len(list(matched.cells())))
+        oak = [dict(r, against="oak", valid=r["policy"] == "serial_queue", unsupported=r["policy"] != "serial_queue",
+                    verified=20, active_tasks_s=1, inclusive_tasks_s=1, setup_s=1,
+                    limits=["lock only"] if r["engine"] == "oak" else []) for r in runs]
+        for r in oak:
+            if r["engine"] == "git":
+                r.update(valid=True, unsupported=False)
+        with self.assertRaisesRegex(ValueError, "venue classes"):
+            matched.summary(oak)
+        text = matched.alone(oak, "oak")
+        self.assertIn("10 pooled serial_queue 4 4 0 0 0 20.000", text)
+        self.assertIn("10 pooled batched_queue 4 0 0 4 0 -", text)
+        self.assertIn("oak: lock only", text)
+        self.assertIn("oak publish: oak merge under a lock", text)
+        self.assertIn("not evidence of relative performance", text)
+        self.assertNotIn("git publish", text)
+        both = [r for r in oak if r["engine"] == "oak"][:2]
+        self.assertIn("10 pooled serial_queue 4 0 1 0 3 -", matched.alone(
+            [dict(next(r for r in oak if r["engine"] == "oak" and r["valid"]), valid=False)], "oak"))
+        with self.assertRaisesRegex(ValueError, "different oak versions"):
+            matched.alone([dict(both[0], version="1"), dict(both[1], version="2")], "oak")
+        with self.assertRaisesRegex(ValueError, "not in the plan"):
+            matched.alone([{k: v for k, v in row.items() if k != "against"} for row in both], "oak")
+        with self.assertRaisesRegex(ValueError, "no rows"):
+            matched.alone(oak, "jj")
+
+        runs = list(matched.cells("sapling"))
+        rows = [dict(r, against="sapling", valid=True, verified=20, active_tasks_s=1,
+                     inclusive_tasks_s=1, setup_s=1) for r in runs]
+        text = matched.summary(rows)
+        self.assertIn("10 pooled serial_queue sapling 4/4", text)
+        self.assertNotIn("jj publish", text)
+        with self.assertRaisesRegex(ValueError, "one backend"):
+            matched.summary([rows[0], dict(rows[1], against="jj")])
+
+    def test_an_interrupted_file_keeps_its_comparison(self):
+        first = next(matched.cells("oak"))
+        self.assertEqual(first["engine"], "git")
+        row = dict(first, against="oak", valid=True, verified=20, active_tasks_s=1,
+                   inclusive_tasks_s=1, setup_s=1)
+        text = matched.summary([row])
+        self.assertIn("seed=1: oak missing", text)
+        self.assertNotIn(" jj 0/4", text)
+        self.assertNotIn("jj publish", text)
+        with self.assertRaises(ValueError):
+            matched.summary([])
+
+    def test_only_a_missing_field_means_the_old_jj_format(self):
+        old = self.rows(git1=2, jj1=1)
+        self.assertIn("jj publish", matched.summary(old, self.plan()))
+        self.assertIn("jj publish", matched.summary(old[:1]))
+        for value in ("", None, "git", "unknown"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "unknown comparison"):
+                matched.summary([dict(old[0], against=value)])
+        with self.assertRaisesRegex(ValueError, "only some name it"):
+            matched.summary([old[0], dict(old[1], against="jj")])
+
+    def test_every_backend_has_a_stated_mapping(self):
+        self.assertEqual(set(matched.MAPPING), set(matched.vcs.BACKENDS))
+
+    def test_a_backend_without_batches_is_unsupported_before_any_work(self):
+        # One worker could only ever form single-change groups.
+        options = dict(next(matched.cells("oak")), engine="oak", policy="batched_queue", workers=1)
+        record = matched.trial(options)
+        self.assertEqual((record["valid"], record["unsupported"], record["operations"]),
+                         (False, True, {}))
 
     def plan(self):
         """One cell, three seeds."""
@@ -80,6 +158,22 @@ class Matched(unittest.TestCase):
                 matched.summary([good[0], dict(good[1], **change)], self.plan())
         with self.assertRaises(ValueError):
             matched.summary([good[0], good[0]], self.plan())
+
+    def test_chart_ratios_use_the_checked_pairs(self):
+        rows = self.rows(git1=4, jj1=2, git2=9, jj2=0, git3=9)
+        self.assertEqual(matched.pair_ratios(rows, "jj", self.plan()), ([2.0], 3))
+        # A pair with a missing partner is still counted as planned.
+        self.assertEqual(matched.pair_ratios(rows[:1], "jj", self.plan()), ([], 3))
+        with self.assertRaisesRegex(ValueError, "appears twice"):
+            matched.pair_ratios(rows + rows[:1], "jj", self.plan())
+        with self.assertRaisesRegex(ValueError, "not in the plan"):
+            matched.pair_ratios([dict(rows[0], seed=9)], "jj", self.plan())
+        with self.assertRaisesRegex(ValueError, "different \\['source'\\]"):
+            matched.pair_ratios([rows[0], dict(rows[1], source="y")], "jj", self.plan())
+        with self.assertRaisesRegex(ValueError, "do not compare Git with"):
+            matched.pair_ratios(rows, "pijul", self.plan())
+        with self.assertRaisesRegex(ValueError, "no rows"):
+            matched.pair_ratios([], "jj")
 
     def test_uncommitted_code_is_refused(self):
         with mock.patch("matched.output", return_value="?? stray.py"):
