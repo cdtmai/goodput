@@ -105,3 +105,21 @@ jobs:
           echo "3c72399b4e1fc1e7b652e40e8e07d4d4cdef1eb46760b900ddeabd51cf7c2e94  $RUNNER_TEMP/oak/oak" | sha256sum -c
           chmod +x "$RUNNER_TEMP/oak/oak"
       - run: OAK_BIN="$RUNNER_TEMP/oak/oak" python3 -m unittest -v test_contract test_oak
+
+  enroute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install the pinned Enroute release
+        run: |
+          curl -fsSL -o enroute.tar.gz https://github.com/enroute-sh/enroute/releases/download/v0.4.2/enroute-0.4.2-x86_64-unknown-linux-gnu.tar.gz
+          echo "919d86afff745eabe61e109f63d8c685b3d9b0b8ef236eef35e640368f02afc4  enroute.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/enroute" && tar -xzf enroute.tar.gz -C "$RUNNER_TEMP/enroute" --strip-components=1 && rm enroute.tar.gz
+          "$RUNNER_TEMP/enroute/enroute" --version
+      - run: ENROUTE_BIN="$RUNNER_TEMP/enroute/enroute" python3 -m unittest -v test_contract test_enroute
