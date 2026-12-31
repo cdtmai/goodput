@@ -6,10 +6,19 @@ from urllib.parse import urlsplit
 
 from adapters import enroute
 from queue_run import replay
-from vcs import git, opened
+from vcs import backend, git, opened
 
 
-@unittest.skipUnless(enroute.executable(), f"needs {enroute.VERSION} and Git's http transport")
+class EnrouteFileLimit(unittest.TestCase):
+    def test_a_low_open_file_limit_is_unsupported(self):
+        with mock.patch("resource.getrlimit", return_value=(enroute.MIN_FILES - 1, 4096)):
+            self.assertIsNone(enroute.executable())
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(NotImplementedError, "ulimit -n"):
+                    backend("enroute", Path(tmp), "pooled")
+
+
+@unittest.skipUnless(enroute.executable(), f"needs {enroute.VERSION}, Git's http transport and `ulimit -n` {enroute.MIN_FILES}+")
 class EnrouteForge(unittest.TestCase):
     def test_server_refuses_a_stale_lease(self):
         with tempfile.TemporaryDirectory() as tmp, opened("enroute", Path(tmp), "pooled") as v:

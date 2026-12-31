@@ -29,7 +29,7 @@ A forge adapter also implements `transport_costs()` (`ForgeBackend` in [vcs.py](
 
 `git-http` is the control for `local_forge`: Git's workspaces, with `main` in a bare repository behind `git http-backend` on 127.0.0.1. It pushes the candidate, then advances `main` with `--force-with-lease`, so the server compares and swaps. It has no `clone` or `reflink` mode, and its server starts one `git http-backend` process per request. It assumes a trusted host: the server is not a security boundary. Where `GIT_ALLOW_PROTOCOL` is set without `http`, it reports unsupported. Set it before starting Python: Git subprocesses take their environment at import.
 
-`enroute` is `git-http` with a local [`enroute dev`](https://github.com/enroute-sh/enroute) node as the server: the same push and leased advance, tested with Enroute 0.4.2 (`ENROUTE_BIN`, if it is not on PATH). The node listens on 127.0.0.1 and runs without hooks, so any process on the host may push; it too assumes a trusted host.
+`enroute` is `git-http` with a local [`enroute dev`](https://github.com/enroute-sh/enroute) node as the server: the same push and leased advance, tested with Enroute 0.4.2 (`ENROUTE_BIN`, if it is not on PATH). It needs an open-file limit of at least 320 (`ulimit -n 1024`; macOS shells often default to 256) and reports unsupported below that. The node listens on 127.0.0.1 and runs without hooks, so any process on the host may push; it too assumes a trusted host.
 
 Oak is in `local_forge` because it publishes through `oak serve`, so it is not ranked against Git or the other local tools. Its clones and pulls also use the server and are not counted in `transport_s`.
 

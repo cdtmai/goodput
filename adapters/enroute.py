@@ -7,6 +7,7 @@ process on this host may push: a trusted host, as for `git-http`.
 Set ENROUTE_BIN to use a binary that is not on PATH.
 """
 import os
+import resource
 import shutil
 import socket
 import subprocess
@@ -18,6 +19,8 @@ NAME = "enroute"
 EXECUTABLE = "enroute"
 INSTALL_URL = "https://github.com/enroute-sh/enroute/releases"
 VERSION = "enroute 0.4.2"
+# `enroute dev` reserves 256 descriptors and needs 64 more. macOS shells often allow only 256.
+MIN_FILES = 320
 
 
 def environment(home):
@@ -25,9 +28,14 @@ def environment(home):
     return dict(HOME=str(home), PATH=os.environ.get("PATH", os.defpath), LC_ALL="C")
 
 
+def enough_files():
+    soft = resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    return soft == resource.RLIM_INFINITY or soft >= MIN_FILES
+
+
 def executable():
     found = shutil.which(os.environ.get("ENROUTE_BIN") or EXECUTABLE)
-    if not found or not git_http.allowed():
+    if not found or not git_http.allowed() or not enough_files():
         return None
     # The node later runs with another working directory. Join without normalising: collapsing
     # `..` as text would change where a path through a symlink leads.
@@ -62,6 +70,9 @@ class EnrouteBackend(git_http.GitHttpBackend):
     venue_class = "local_forge"
 
     def __init__(self, root, mode):
+        if not enough_files():
+            raise NotImplementedError(f"enroute needs an open-file limit of at least {MIN_FILES}: "
+                                      "run `ulimit -n 1024` first")
         self.exe = executable()
         if not self.exe:
             raise NotImplementedError(f"needs the tested {VERSION} and Git's http transport: {INSTALL_URL}")
