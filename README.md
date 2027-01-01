@@ -21,7 +21,7 @@ A [CDTM Applied AI Lab](https://github.com/cdtmai) project.
 
 ## Where we stand
 
-As of 29 December 2026. Everything measured so far uses **scripted edits in local repositories**, with Git and with adapters for five other systems and the Enroute server, some of which publish through Git or with a weaker guarantee. No live agents have been run. Four of the five have been timed against Git, Oak, which runs through a server, only on its own, and no comparison has been recorded for Enroute; all on one macOS host, and nobody has reproduced it.
+As of 1 January 2027. Everything measured so far uses **scripted edits in local repositories**, with Git and with adapters for five other systems and the Enroute server, some of which publish through Git or with a weaker guarantee. No live agents have been run. Four of the five have been timed against Git, Oak, which runs through a server, only on its own, and Enroute has been [compared with the `git-http` control](results/MATCHED-forge-d59752d.md) only; all on one macOS host, and nobody has reproduced it.
 
 | Question | Status | What we found | Still open | Evidence |
 | --- | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ As of 29 December 2026. Everything measured so far uses **scripted edits in loca
 | Do more verifier slots land more work? | **Inconclusive** | No answer from 62 valid runs with 1 to 20 slots on a busy host, with checks that add no delay. | A repeat with slower checks on a quiet host | [Note](results/CAPACITY-dcfd.md) |
 | Which failures matter in real work? | **Open** | One synthetic example, no real incident yet. | [Share one](INCIDENT.md) | [Case 001](cases/001-timeout-unit-mismatch/README.md) |
 | Do more workers land more work? | **Observed** on one shared macOS host | From 10 to 100 workers the Git, jj and Sapling adapters landed verified tasks at about the same rate or slower, while p99 time to land grew. One integrator, batches of four, independent edits. | Larger batches; a quiet host; conflicting edits | [Note](results/SCALING-5ca1.md) |
-| Can another system do better than Git? | **Open**; matched runs on one host | With 10 and 20 workers and independent edits, the Git backend delivered verified tasks faster than each of four adapters in every complete pair ([jj](results/MATCHED-b2d0995.md), [Sapling, GitButler and Pijul](results/MATCHED-f5e49df.md)). That compares these adapters, not the tools, and Pijul publishes with a weaker guarantee. Oak is not compared: it runs through a server. | A quiet host; conflicting edits; reproduction | [Team C](teams/C.md) |
+| Can another system do better than Git? | **Open**; matched runs on one host | With 10 and 20 workers and independent edits, the Git backend delivered verified tasks faster than each of four adapters in every complete pair ([jj](results/MATCHED-b2d0995.md), [Sapling, GitButler and Pijul](results/MATCHED-f5e49df.md)). That compares these adapters, not the tools, and Pijul publishes with a weaker guarantee. With conflicting edits Git was also faster than four adapters in every complete pair, and neither side landed every task ([note](results/MATCHED-hot-04deac9.md)). Oak is not compared: it runs through a server. | A quiet host; reproduction | [Team C](teams/C.md) |
 
 ![Share of trials in which concurrent git worktree add failed, by worker count](results/charts/b2-worktree-setup-failures.png)
 
