@@ -30,6 +30,16 @@ A backend that runs fewer or weaker checks is not faster. Change one of these at
 
 Propose pass/fail limits for one scenario from Team A: a deadline, a mandatory change and a budget. **Done when** a second person applies the rule to the same records and reaches the same verdict.
 
+### A worked rule: hot registry
+
+[hot-registry.json](../docs/scoring/hot-registry.json) is a proposal for the [hot registry scenario](A.md#scenarios-to-look-for), with 10 workers and 20 tasks. A run passes only if it is valid, task 0 (the mandatory change) lands within 5 seconds of the start of workspace setup, and checks take at most 3 seconds in total. To apply it to saved records:
+
+```sh
+python3 score.py docs/scoring/hot-registry.json results/matched-hot-jj-04deac9.jsonl.xz
+```
+
+These limits are illustrative. They were chosen after the records existed, and no operator asked for them, so a verdict shows how the rule works and does not rank backends. Agree real limits before the next run. An invalid run is `disqualified` whatever stopped it, including a host error.
+
 ## D2 · Draw a first scaling curve
 
 Run one policy at several worker counts with the same total number of tasks. This small example uses 2, 10 and 20 workers.
