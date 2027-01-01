@@ -3,7 +3,7 @@ import unittest
 
 from score import score, verdict
 
-RULE = {"cell": {"kind": "hot"}, "mandatory_task": 0, "deadline_s": 5.0, "check_budget_s": 3.0}
+RULE = {"cell": {"kind": "hot"}, "mandatory_task": 0, "deadline_s": 5.0, "candidate_check_budget_s": 3.0}
 
 
 def record(end_s=4.0, status="ok", verifier_s=1.0, engine="git", **extra):
@@ -19,15 +19,25 @@ class Rule(unittest.TestCase):
 
     def test_a_fast_run_without_the_mandatory_task_fails(self):
         self.assertEqual(verdict(RULE, record(status="text_conflict", verifier_s=3.5)),
-                         ("fail", ["mandatory task did not land", "check budget exceeded"]))
+                         ("fail", ["mandatory task did not land", "candidate check budget exceeded"]))
 
     def test_invalid_and_unsupported_runs_are_never_passes(self):
         self.assertEqual(verdict(RULE, dict(valid=False, error="lost write"))[0], "disqualified")
         self.assertEqual(verdict(RULE, dict(valid=False, unsupported=True))[0], "unsupported")
 
+    def test_other_workloads_and_extra_checks_are_outside_the_cell(self):
+        for extra in (dict(smoke_ms=2.0), dict(rate=10), dict(conflict_mode="semantic"), dict(greedy=True)):
+            with self.assertRaisesRegex(ValueError, "no record"):
+                score(RULE, [record(**extra)])
+
+    def test_unknown_or_misstated_venues_are_refused(self):
+        for bad in (record(engine="nonesuch"), record(venue_class="local_forge")):
+            with self.assertRaisesRegex(ValueError, "unknown venue class"):
+                score(RULE, [bad])
+
     def test_venue_classes_are_not_tallied_together(self):
         records = [record(), record(engine="oak")]
-        with self.assertRaisesRegex(ValueError, "venue classes"):
+        with self.assertRaisesRegex(ValueError, "different venue classes"):
             score(RULE, records)
         self.assertEqual(score(RULE, records, "oak")[("oak", "pooled", "serial_queue")]["pass"], 1)
 

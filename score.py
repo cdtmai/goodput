@@ -4,14 +4,21 @@
 
 A rule names the cell it covers, one mandatory task (by its index in the fixture), a
 deadline for that task in seconds from the start of workspace setup, and a budget of
-seconds spent in checks. A run passes only if it is valid and meets both limits.
+seconds spent checking candidates, which leaves out the final audit. A run passes only if
+it is valid and meets both limits. A pass does not make a backend's guarantees equal to
+Git's: the ones that are weaker are printed below the tally.
 """
 import argparse
 import json
 import lzma
 from collections import Counter
 
-from vcs import venue_class
+from vcs import limits, one_venue
+
+# queue_run.py's defaults for controls that change the workload or add checks. matched.py
+# records leave them out. A rule covers these values unless its cell says otherwise.
+DEFAULTS = {"rate": 0, "conflict_mode": "none", "conflict_rate": 0.0, "backoff_ms": 0.0,
+            "greedy": False, "disjoint": False, "smoke_ms": 0.0, "probe": "published"}
 
 
 def verdict(rule, record):
@@ -26,20 +33,20 @@ def verdict(rule, record):
         reasons.append("mandatory task did not land")
     elif min(landed) > rule["deadline_s"]:
         reasons.append("mandatory task missed the deadline")
-    if record["verifier_s"] > rule["check_budget_s"]:
-        reasons.append("check budget exceeded")
+    if record["verifier_s"] > rule["candidate_check_budget_s"]:
+        reasons.append("candidate check budget exceeded")
     return ("fail" if reasons else "pass"), reasons
 
 
 def score(rule, records, engine=None):
     """Tally verdicts by engine, mode and policy for the records in the rule's cell."""
-    cell = [r for r in records if all(r.get(k) == v for k, v in rule["cell"].items())
+    wanted = {**DEFAULTS, **rule["cell"]}
+    cell = [r for r in records if all(r.get(k, DEFAULTS.get(k)) == v for k, v in wanted.items())
             and engine in (None, r.get("engine"))]
     if not cell:
         raise ValueError("no record is in the rule's cell")
     # Tallies side by side read as a comparison, which venue classes do not allow.
-    if len({venue_class(r["engine"]) for r in cell}) > 1:
-        raise ValueError("records span venue classes; choose one backend with --engine")
+    one_venue(cell)
     tallies = {}
     for r in cell:
         key = (r["engine"], r["mode"], r["policy"])
@@ -60,8 +67,11 @@ if __name__ == "__main__":
     try:
         tallies = score(rule, records, a.engine)
     except ValueError as exc:
-        p.error(str(exc))
+        p.error(f"{exc} (--engine selects one backend)")
     names = ("pass", "fail", "disqualified", "unsupported")
     print("engine mode policy", *names)
     for key, counts in sorted(tallies.items()):
         print(*key, *(counts[n] for n in names))
+    for engine in sorted({key[0] for key in tallies}):
+        for limit in limits(engine):
+            print(f"weaker guarantee, {engine}: {limit}")

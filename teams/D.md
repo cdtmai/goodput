@@ -32,7 +32,7 @@ Propose pass/fail limits for one scenario from Team A: a deadline, a mandatory c
 
 ### A worked rule: hot registry
 
-[hot-registry.json](../docs/scoring/hot-registry.json) is a proposal for the [hot registry scenario](A.md#scenarios-to-look-for), with 10 workers and 20 tasks. A run passes only if it is valid, task 0 (the mandatory change) lands within 5 seconds of the start of workspace setup, and checks take at most 3 seconds in total. To apply it to saved records:
+[hot-registry.json](../docs/scoring/hot-registry.json) is a proposal for the [hot registry scenario](A.md#scenarios-to-look-for), with 10 workers and 20 tasks. A run passes only if it is valid, task 0 (the mandatory change) lands within 5 seconds of the start of workspace setup, and checking candidates takes at most 3 seconds in total. The final audit is not counted, and records with smoke probes or other non-default controls are outside the rule. A backend with weaker guarantees than Git's can pass; the command prints what is weaker. To apply it to saved records:
 
 ```sh
 python3 score.py docs/scoring/hot-registry.json results/matched-hot-jj-04deac9.jsonl.xz

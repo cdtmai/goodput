@@ -2,5 +2,5 @@
   "cell": {"kind": "hot", "workers": 10, "rounds": 2, "delay": 0.05, "retries": 6, "batch": 4, "verify_slots": 4},
   "mandatory_task": 0,
   "deadline_s": 5.0,
-  "check_budget_s": 3.0
+  "candidate_check_budget_s": 3.0
 }
