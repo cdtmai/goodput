@@ -1,6 +1,7 @@
 """Finite fixed-rate or closed-loop replay against a common publication contract."""
 import argparse
 import json
+import os
 import platform
 import queue
 import random
@@ -348,7 +349,12 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
             for i,commit in kept:
                 git(v.main,"update-ref",f"refs/probes/{i}",commit)
             if kept:
-                git(v.main,"bundle","create",str(keep_trees),"--glob=refs/probes/*")
+                # git overwrites an existing bundle, so build it beside the target and link it into
+                # place: the link fails if the path appeared during the replay.
+                with tempfile.TemporaryDirectory(dir=keep_trees.parent) as staging:
+                    built = Path(staging)/"trees.bundle"
+                    git(v.main,"bundle","create",str(built),"--glob=refs/probes/*")
+                    os.link(built,keep_trees)
         return result
 
 

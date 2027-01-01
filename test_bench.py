@@ -218,6 +218,23 @@ class AdmissionAndPacking(unittest.TestCase):
             with self.assertRaises(ValueError):
                 replay("pooled",2,1,0,probe="prefix",keep_trees=bundle,**args)
 
+    def test_kept_trees_do_not_replace_a_file_created_during_the_replay(self):
+        from pathlib import Path
+        from unittest import mock
+        import queue_run
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp).resolve()/"trees.bundle"
+            real = queue_run.git
+            def intrude(root,*args,**kwargs):
+                if args[:2]==("bundle","create"):
+                    bundle.write_text("someone else's")
+                return real(root,*args,**kwargs)
+            with mock.patch.object(queue_run,"git",intrude), self.assertRaises(FileExistsError):
+                queue_run.replay("pooled",2,1,0,kind="linked",policy="batched_queue",greedy=True,
+                                 smoke_ms=1,probe="prefix",keep_trees=bundle)
+            self.assertEqual(bundle.read_text(),"someone else's")
+            self.assertEqual([p.name for p in Path(tmp).iterdir()],["trees.bundle"])
+
     def test_repack(self):
         from queue_run import replay
         r = replay("pooled",4,3,.01,policy="batched_queue",greedy=True,
