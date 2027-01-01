@@ -1,3 +1,4 @@
+import tempfile
 import time
 import unittest
 from bench import run
@@ -198,6 +199,52 @@ class AdmissionAndPacking(unittest.TestCase):
                          [((first["task"],),"ok",first["tree"])])
         self.assertNotEqual(deferred["tree"],first["tree"])
         self.assertEqual(r["verified"],1)
+
+    def test_kept_trees_can_be_opened_after_the_replay(self):
+        from pathlib import Path
+        from queue_run import replay
+        from vcs import git
+        args = dict(kind="linked",policy="batched_queue",greedy=True,smoke_ms=1)
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle, clone = Path(tmp)/"trees.bundle", Path(tmp)/"clone"
+            with self.assertRaises(ValueError):
+                replay("pooled",2,1,0,keep_trees=bundle,**args)
+            r = replay("pooled",2,1,0,probe="prefix",keep_trees=bundle,**args)
+            git(Path(tmp),"init","-q",str(clone))
+            git(clone,"fetch","-q",str(bundle),"refs/probes/*:refs/probes/*")
+            for i,p in enumerate(r["probes"]):
+                self.assertEqual(git(clone,"rev-parse",f"refs/probes/{i}^{{tree}}").stdout.strip(),p["tree"])
+                git(clone,"ls-tree","-r",p["tree"])
+            with self.assertRaises(ValueError):
+                replay("pooled",2,1,0,probe="prefix",keep_trees=bundle,**args)
+
+    def test_kept_trees_do_not_replace_a_file_created_during_the_replay(self):
+        from pathlib import Path
+        from unittest import mock
+        import queue_run
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp).resolve()/"trees.bundle"
+            real = queue_run.git
+            def intrude(root,*args,**kwargs):
+                if args[:2]==("bundle","create"):
+                    bundle.write_text("someone else's")
+                return real(root,*args,**kwargs)
+            with mock.patch.object(queue_run,"git",intrude), self.assertRaises(FileExistsError):
+                queue_run.replay("pooled",2,1,0,kind="linked",policy="batched_queue",greedy=True,
+                                 smoke_ms=1,probe="prefix",keep_trees=bundle)
+            self.assertEqual(bundle.read_text(),"someone else's")
+            self.assertEqual([p.name for p in Path(tmp).iterdir()],["trees.bundle"])
+
+    def test_kept_trees_path_may_not_be_a_dangling_symlink(self):
+        from pathlib import Path
+        from queue_run import replay
+        with tempfile.TemporaryDirectory() as tmp:
+            link, target = Path(tmp)/"trees.bundle", Path(tmp)/"elsewhere"
+            link.symlink_to(target)
+            with self.assertRaises(ValueError):
+                replay("pooled",2,1,0,kind="linked",policy="batched_queue",greedy=True,
+                       smoke_ms=1,probe="prefix",keep_trees=link)
+            self.assertFalse(target.exists())
 
     def test_repack(self):
         from queue_run import replay
