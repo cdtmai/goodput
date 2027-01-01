@@ -4,9 +4,16 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ## [Unreleased]
 
+## [0.2.0-alpha.1] - 2027-01-01
+
 ### Results
 
 - Recorded GitButler benchmark timeouts and a sampled checkout stall on a busy macOS host; the cause remains unconfirmed ([evidence](docs/gitbutler/MAPPING.md#benchmark-timeout-observation)).
+- A first scaling curve for the Git, jj, Sapling and Pijul adapters at 5 to 100 scripted workers on one shared macOS host: past 10 workers, extra workers mostly added waiting ([note](results/SCALING-5ca1.md)).
+- macOS, shared host, loopback: the Enroute backend delivered verified tasks faster than the `git-http` control in all 31 complete pairs, excluding setup. The control is this repository's own minimal Python server, not a production Git server ([note](results/MATCHED-forge-d59752d.md)).
+- macOS, shared host, edits that conflict: the Git backend delivered verified tasks faster than each of four adapters in every complete pair, and neither side landed every task ([note](results/MATCHED-hot-04deac9.md)).
+- macOS, 10 and 20 workers: the Git backend delivered verified tasks faster than the Sapling, GitButler and Pijul adapters in every complete pair; median ratios excluding setup were 13.0, 7.4 and 3.2. This compares adapters, not tools ([note](results/MATCHED-f5e49df.md)).
+- Oak's runs from the same two sets of batches are reported on their own: it runs through a server, so it is not compared with Git ([independent edits](results/MATCHED-f5e49df.md#oak-on-its-own), [conflicting edits](results/MATCHED-hot-04deac9.md#oak-on-its-own)).
 
 ### Added
 
@@ -15,6 +22,17 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 - An Enroute backend (`--engine enroute`) against a local `enroute dev` node, in the `local_forge` class. No comparison has been recorded.
 - A `venue_class` on every backend and result record, and a check that stops the summaries mixing classes ([contract](ADAPTER.md#venue-classes)).
 - An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)). Because it publishes through a server it is in the `local_forge` class, records `transport_s`, and is not ranked against the local tools.
+- `queue_run.py --keep-trees FILE` saves the commits the prefix probe checked in a Git bundle, so their trees can be inspected after the replay.
+- `matched.py --base NAME` compares two backends of one venue class, such as `git-http` and `enroute`. The base was always Git before.
+- `queue_run.py --probe prefix` runs the targeted check on the accepted batch plus the new edit, with the published-main probe kept as the default control. Scripted fixtures only; no results yet.
+- `matched.py --kind hot`, for matched runs with conflicting edits.
+- A chart of the matched runs: Git relative to each of four adapters, computed from the committed records.
+- `matched.py --against NAME` pairs Git with any registered backend, one backend per file, and names weaker guarantees in the summary. `summary --engine NAME` reports one backend's runs alone, for a backend in another venue class.
+
+### Changed
+
+- Adapter CI jobs are discovered from scripts in `ci/adapters`, so adding an adapter does not require changing the workflow.
+- Pull requests now record their changelog entry as a separate file in `changelog.d/`, so concurrent changes no longer conflict in `CHANGELOG.md`.
 
 ### Fixed
 
@@ -22,6 +40,7 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 - `git-http` counts its server repository as metadata, not as files, and refuses a negative request length.
 - A Sapling, GitButler or Oak binary that cannot be launched, hangs or exits with an error is reported as unusable instead of crashing the benchmark and test discovery.
 - A relative `JJ_BIN`, `PIJUL_BIN`, `SL_BIN` or `BUT_BIN` no longer crashes the benchmark: the path is made absolute before the client runs from the temporary repository.
+- When the Enroute node fails to start and is retried, the retry no longer reuses what the failed attempt wrote to the server directory.
 
 ## [0.1.0] - 2026-12-29
 
