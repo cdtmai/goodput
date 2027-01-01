@@ -3,8 +3,11 @@
     python3 score.py RULE.json RECORDS.jsonl[.xz] [--engine NAME]
 
 A rule names the cell it covers, one mandatory task (by its index in the fixture), a
-deadline for that task in seconds from the start of workspace setup, and a budget of
-seconds spent checking candidates, which leaves out the final audit. A run passes only if
+limit in seconds on setup time plus the task's event-clock end time, and a budget of
+seconds spent checking candidates, which leaves out the final audit. The deadline
+metric excludes the gap between setup ending and the event clock starting (including
+the post-setup storage scan and runner initialization); it is not elapsed wall time
+from the start of setup. A run passes only if
 it is valid and meets both limits. A pass does not make a backend's guarantees equal to
 Git's: the weaker ones saved in the records are printed below the tally, followed by any
 the current adapter states that those records do not. A rule with smoke probes is refused,
@@ -85,6 +88,7 @@ if __name__ == "__main__":
     except ValueError as exc:
         p.error(f"{exc} (--engine selects one backend)")
     names = ("pass", "fail", "disqualified", "unsupported")
+    print("deadline metric: setup_s + event end_s; excludes post-setup gap, not wall time")
     print("engine mode policy", *names)
     for key, counts in sorted(tallies.items()):
         print(*key, *(counts[n] for n in names))
