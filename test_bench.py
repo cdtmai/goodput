@@ -235,6 +235,17 @@ class AdmissionAndPacking(unittest.TestCase):
             self.assertEqual(bundle.read_text(),"someone else's")
             self.assertEqual([p.name for p in Path(tmp).iterdir()],["trees.bundle"])
 
+    def test_kept_trees_path_may_not_be_a_dangling_symlink(self):
+        from pathlib import Path
+        from queue_run import replay
+        with tempfile.TemporaryDirectory() as tmp:
+            link, target = Path(tmp)/"trees.bundle", Path(tmp)/"elsewhere"
+            link.symlink_to(target)
+            with self.assertRaises(ValueError):
+                replay("pooled",2,1,0,kind="linked",policy="batched_queue",greedy=True,
+                       smoke_ms=1,probe="prefix",keep_trees=link)
+            self.assertFalse(target.exists())
+
     def test_repack(self):
         from queue_run import replay
         r = replay("pooled",4,3,.01,policy="batched_queue",greedy=True,

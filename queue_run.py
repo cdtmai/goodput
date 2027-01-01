@@ -46,8 +46,10 @@ def replay(mode,workers,rounds,delay,kind="independent",seed=1,retries=0,
     if probe not in ("published","prefix") or (probe=="prefix" and not smoke_ms):
         raise ValueError("probe is published or prefix; prefix needs smoke_ms")
     if keep_trees is not None:
-        keep_trees = Path(keep_trees).resolve()
-        if probe!="prefix" or keep_trees.exists():
+        # Resolve the directory only: a symlink at the target itself, dangling or not, already exists.
+        keep_trees = Path(keep_trees)
+        keep_trees = keep_trees.parent.resolve()/keep_trees.name
+        if probe!="prefix" or os.path.lexists(keep_trees):
             raise ValueError("keep_trees needs the prefix probe and a path that does not exist yet")
     if greedy and kind in ("producer_first","readers_first"):
         raise ValueError("fanout is a static order control")
