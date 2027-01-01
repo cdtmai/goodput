@@ -17,9 +17,9 @@ All notable changes to Goodput: code, results, method and decisions. The format 
 
 ### Added
 
-- A `git-http` backend (`--engine git-http`), the loopback control for self-hosted forges. No comparison has been recorded.
+- A `git-http` backend (`--engine git-http`), the loopback control for self-hosted forges. Its one recorded comparison, with Enroute, is listed above.
 - Forges and code storage in the [landscape](LANDSCAPE.md#forges-and-code-storage), with [sources](SOURCES.md). None of them has been measured.
-- An Enroute backend (`--engine enroute`) against a local `enroute dev` node, in the `local_forge` class. No comparison has been recorded.
+- An Enroute backend (`--engine enroute`) against a local `enroute dev` node, in the `local_forge` class. It has been compared with `git-http` only, as listed above.
 - A `venue_class` on every backend and result record, and a check that stops the summaries mixing classes ([contract](ADAPTER.md#venue-classes)).
 - An Oak backend (`--engine oak`) against a local `oak serve`. Publication is a cooperative lock, not a compare-and-swap, and only one change lands at a time ([mapping](docs/oak/MAPPING.md)). Because it publishes through a server it is in the `local_forge` class, records `transport_s`, and is not ranked against the local tools.
 - `queue_run.py --keep-trees FILE` saves the commits the prefix probe checked in a Git bundle, so their trees can be inspected after the replay.
