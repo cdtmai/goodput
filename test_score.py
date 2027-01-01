@@ -1,7 +1,7 @@
 """Check the pass/fail rule on hand-written records."""
 import unittest
 
-from score import score, verdict
+from score import guarantees, score, verdict
 
 RULE = {"cell": {"kind": "hot"}, "mandatory_task": 0, "deadline_s": 5.0, "candidate_check_budget_s": 3.0}
 
@@ -29,6 +29,15 @@ class Rule(unittest.TestCase):
         for extra in (dict(smoke_ms=2.0), dict(rate=10), dict(conflict_mode="semantic"), dict(greedy=True)):
             with self.assertRaisesRegex(ValueError, "no record"):
                 score(RULE, [record(**extra)])
+
+    def test_a_rule_cannot_bring_smoke_probes_in(self):
+        rule = {**RULE, "cell": {"kind": "hot", "smoke_ms": 2.0}}
+        with self.assertRaisesRegex(ValueError, "smoke probes"):
+            score(rule, [record(smoke_ms=2.0)])
+
+    def test_saved_limits_survive_a_change_to_the_adapter(self):
+        saved, current = guarantees([record(limits=["old gap"]), record(limits=["old gap"])], "git")
+        self.assertEqual((saved, current), (["old gap"], []))
 
     def test_unknown_or_misstated_venues_are_refused(self):
         for bad in (record(engine="nonesuch"), record(venue_class="local_forge")):

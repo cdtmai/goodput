@@ -6,7 +6,9 @@ A rule names the cell it covers, one mandatory task (by its index in the fixture
 deadline for that task in seconds from the start of workspace setup, and a budget of
 seconds spent checking candidates, which leaves out the final audit. A run passes only if
 it is valid and meets both limits. A pass does not make a backend's guarantees equal to
-Git's: the ones that are weaker are printed below the tally.
+Git's: the weaker ones saved in the records are printed below the tally, followed by any
+the current adapter states that those records do not. A rule with smoke probes is refused,
+because their time is not in the records' checking total.
 """
 import argparse
 import json
@@ -38,11 +40,25 @@ def verdict(rule, record):
     return ("fail" if reasons else "pass"), reasons
 
 
+def select(rule, records, engine=None):
+    """The records in the rule's cell."""
+    wanted = {**DEFAULTS, **rule["cell"]}
+    return [r for r in records if all(r.get(k, DEFAULTS.get(k)) == v for k, v in wanted.items())
+            and engine in (None, r.get("engine"))]
+
+
+def guarantees(records, engine):
+    """Weaker guarantees saved in one backend's records, and those only the current adapter states."""
+    saved = list(dict.fromkeys(x for r in records if r["engine"] == engine for x in r.get("limits", ())))
+    return saved, [x for x in limits(engine) if x not in saved]
+
+
 def score(rule, records, engine=None):
     """Tally verdicts by engine, mode and policy for the records in the rule's cell."""
     wanted = {**DEFAULTS, **rule["cell"]}
-    cell = [r for r in records if all(r.get(k, DEFAULTS.get(k)) == v for k, v in wanted.items())
-            and engine in (None, r.get("engine"))]
+    if wanted["smoke_ms"]:
+        raise ValueError("a rule cannot cover smoke probes: their time is not in the check total")
+    cell = select(rule, records, engine)
     if not cell:
         raise ValueError("no record is in the rule's cell")
     # Tallies side by side read as a comparison, which venue classes do not allow.
@@ -73,5 +89,8 @@ if __name__ == "__main__":
     for key, counts in sorted(tallies.items()):
         print(*key, *(counts[n] for n in names))
     for engine in sorted({key[0] for key in tallies}):
-        for limit in limits(engine):
+        saved, current = guarantees(select(rule, records, a.engine), engine)
+        for limit in saved:
             print(f"weaker guarantee, {engine}: {limit}")
+        for limit in current:
+            print(f"weaker guarantee, {engine}, current adapter, not in these records: {limit}")
