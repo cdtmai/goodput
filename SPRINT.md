@@ -31,12 +31,12 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 
 ## Pick one deliverable
 
-**Open** means you can begin independently. **Waiting** means a specific input is missing. **Later** means keep it off the critical path. Status below is as of 28 December 2026. Check current issues for a claim before starting.
+**Open** means you can begin independently. **Waiting** means a specific input is missing. **Later** means keep it off the critical path. Status below is as of 1 January 2027. Check current issues for a claim before starting.
 
 | ID | Status | Deliverable | Input or handoff |
 | --- | --- | --- | --- |
 | [A1](teams/A.md#a1-find-one-incident) | Open | One anonymised pair of edits that passed separately and failed together | Send the case to A2. A partial report is welcome. |
-| [A2](teams/A.md#a2-make-it-repeatable) | Waiting on A1 | A reproducible case with both orders, timing and a required outcome | A second person reproduces it before B3 uses it. |
+| [A2](teams/A.md#a2-make-it-repeatable) | Waiting on A1: no incident filed | A reproducible case with both orders, timing and a required outcome | A second person reproduces it before B3 uses it. |
 | [B1](teams/B.md#b1-vary-verification-capacity) | Open: first macOS run inconclusive | Compare four verification slots with one per worker | Done: [64 runs on macOS](results/CAPACITY-dcfd.md). Wanted: checks that cost real time, a quiet host, paired observations. |
 | [B2](teams/B.md#b2-isolate-the-setup-failure) | In progress: Linux control pending | Reproduce or bound the worktree setup failure on another host | Done: [macOS, 5 to 50 workers](results/SETUP-dcfd.md). Wanted: a second host, then a trace of the file operations. |
 | [B3](teams/B.md#b3-check-the-proposed-combination) | Waiting on A2 for a real comparison | Test the combined candidate before full verification | Agree on the design with A now. Wait for A2 before drawing conclusions. |
@@ -47,7 +47,7 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 | [C5](teams/C.md#c5-oak) | Adapter in; publication gap open | Oak: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C6](teams/C.md#c6-matched-comparison) | First runs in for four adapters, and Oak on its own; awaiting reproduction | A matched comparison with Git | Report unsupported operations alongside results. |
 | [D1](teams/D.md#d1--write-the-scoring-rule) | Open | Pass/fail limits for one scenario | Uses a case from Team A, or a synthetic one. |
-| [D2](teams/D.md#d2--draw-a-first-scaling-curve) | Open | A first scaling curve with its raw records | State failed and untested points. |
+| [D2](teams/D.md#d2--draw-a-first-scaling-curve) | [First curve in](results/SCALING-5ca1.md); awaiting reproduction | A first scaling curve with its raw records | State failed and untested points. |
 | [B4](teams/B.md#b4-measure-dirty-workspaces) | Later | Actual disk growth from builds, caches and abandoned workspaces | Start if an incident identifies storage as the constraint. |
 
 **Claiming a row.** Search Issues for the ID. Comment on the existing issue or open a task claim. The facilitator links it here and updates the row to **In progress**, **Blocked** with the missing input, **In review** or **Done** with the accepted evidence. If work stops, leave a handoff and reopen the row. No names are assigned by default.
