@@ -46,7 +46,7 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 | [C4](teams/C.md#c4-sapling) | Adapter in; awaiting reproduction | Sapling: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C5](teams/C.md#c5-oak) | Adapter in; publication gap open | Oak: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C6](teams/C.md#c6-matched-comparison) | First runs in for four adapters, and Oak on its own; awaiting reproduction | A matched comparison with Git | Report unsupported operations alongside results. |
-| [D1](teams/D.md#d1--write-the-scoring-rule) | Open | Pass/fail limits for one scenario | Uses a case from Team A, or a synthetic one. |
+| [D1](teams/D.md#d1--write-the-scoring-rule) | [Example rule in](docs/scoring/hot-registry.json); operator limits not agreed | Pass/fail limits for one scenario | Uses a case from Team A, or a synthetic one. |
 | [D2](teams/D.md#d2--draw-a-first-scaling-curve) | [First curve in](results/SCALING-5ca1.md); awaiting reproduction | A first scaling curve with its raw records | State failed and untested points. |
 | [B4](teams/B.md#b4-measure-dirty-workspaces) | Later | Actual disk growth from builds, caches and abandoned workspaces | Start if an incident identifies storage as the constraint. |
 
