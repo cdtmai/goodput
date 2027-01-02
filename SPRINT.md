@@ -31,7 +31,7 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 
 ## Pick one deliverable
 
-**Open** means you can begin independently. **Waiting** means a specific input is missing. **Later** means keep it off the critical path. Status below is as of 1 January 2027. Check current issues for a claim before starting.
+**Open** means you can begin independently. **Waiting** means a specific input is missing. **Later** means keep it off the critical path. D2 status is as of 2 January 2027; the other statuses are as of 1 January. Check current issues for a claim before starting.
 
 | ID | Status | Deliverable | Input or handoff |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Empty cells are untested, not passed. The aim is to compare version-control mech
 | [C5](teams/C.md#c5-oak) | Adapter in; publication gap open | Oak: an adapter that passes the contract, or a documented capability gap | C6 needs one challenger through the contract. |
 | [C6](teams/C.md#c6-matched-comparison) | First runs in for four adapters, and Oak on its own; awaiting reproduction | A matched comparison with Git | Report unsupported operations alongside results. |
 | [D1](teams/D.md#d1--write-the-scoring-rule) | [Example rule in](docs/scoring/hot-registry.json); operator limits not agreed | Pass/fail limits for one scenario | Uses a case from Team A, or a synthetic one. |
-| [D2](teams/D.md#d2--draw-a-first-scaling-curve) | [First curve in](results/SCALING-5ca1.md); awaiting reproduction | A first scaling curve with its raw records | State failed and untested points. |
+| [D2](teams/D.md#d2--draw-a-first-scaling-curve) | [First curve in](results/SCALING-5ca1.md); chart and summary independently checked, fresh benchmark rerun pending | A first scaling curve with its raw records | State failed and untested points. |
 | [B4](teams/B.md#b4-measure-dirty-workspaces) | Later | Actual disk growth from builds, caches and abandoned workspaces | Start if an incident identifies storage as the constraint. |
 
 **Claiming a row.** Search Issues for the ID. Comment on the existing issue or open a task claim. The facilitator links it here and updates the row to **In progress**, **Blocked** with the missing input, **In review** or **Done** with the accepted evidence. If work stops, leave a handoff and reopen the row. No names are assigned by default.
