@@ -56,7 +56,7 @@ If an error appears, narrow the worker count and preserve the minimal command. R
 
 ## B3 Check the proposed combination
 
-A supplies the case and independent full test. B owns [packing.py](../packing.py) and [queue_run.py](../queue_run.py). Keep the current policy available as a control. There is no combined-tree probe switch yet.
+A supplies the case and independent full test. B owns [packing.py](../packing.py) and [queue_run.py](../queue_run.py). Keep the current policy available as a control. The `--probe prefix` switch tests a prospective tree for the scripted linked fixture; it does not yet support an arbitrary real case.
 
 Compare pooled FIFO with a cap of four, the current probe against published main, and the proposed probe against the growing batch plus the new edit. Match caps and targets when isolating probe placement. Include a missing dependency edge and a harmless shared dependency. Run both orders. See [the design](../PROTOCOL.md#probe-the-prospective-tree).
 
