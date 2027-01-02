@@ -40,6 +40,8 @@ The [60 raw records](scaling-5ca1.jsonl.xz) hold every event. `charts.py` draws 
 
 On 2 January, a second contributor regenerated the D2 chart from those records using matplotlib 3.10.7. The PNG matched the committed chart byte for byte (SHA-256 `8d7cfb3f8529115fb7f715f01170ae2623819fea15c142dd29682a222bfcc702`). An independent count found 60 valid records, each with 100 verified tasks; the median throughput and p99 values rounded to the figures above. This checks the chart and summary from the saved records, not a fresh benchmark run.
 
+A [fresh Git-only rerun](SCALING-GIT-RERUN-d3f9137.md) on the same host is also available.
+
 ## Limits
 
 - **Shared host.** The 1-minute load before a run ranged from 2.2 to 17.1 (median 7.5), including load from the previous run ([time, load and exit status of each run](scaling-5ca1-load.txt)). One session, nobody has reproduced it.
